@@ -1,7 +1,7 @@
 // `zxs setup` — install the knowledge pack as native agent skills + register the
 // thin MCP server (cli.md CLI-PROD-SETUP-001; knowledge-pack.md KP-PROD-PKG-001).
 //
-// `zxs setup --agent <codex|claude>` installs, into the current project (or, for
+// `zxs setup --agent <codex|claude|omp>` installs, into the current project (or, for
 // Codex with `--write-global`, the user's global Codex config):
 //   - the thin MCP snippet that registers the `zxs-mcp` stdio server under the MCP
 //     name `zx-vibes` (mcp-tools.md MCP-PROD-SERVER-001/002) — the bare bin for a
@@ -45,8 +45,8 @@ import {
 } from './mcp-launch.js';
 import { PACK_FILES } from './pack-content.js';
 
-/** The supported agents (CLI-PROD-SETUP-001 `--agent <codex|claude>`). */
-export type SetupAgent = 'claude' | 'codex';
+/** The supported agents (CLI-PROD-SETUP-001 `--agent <codex|claude|omp>`). */
+export type SetupAgent = 'claude' | 'codex' | 'omp';
 
 /** The MCP server name the snippet registers (mcp-tools.md MCP-PROD-SERVER-001). */
 export const MCP_SERVER_NAME = MCP_NAME;
@@ -90,8 +90,8 @@ function packIndexSection(root: string): string {
   ].join('\n');
 }
 
-/** The native Claude Code skill file (YAML front-matter + the playbook body + pack index). */
-function skillMarkdown(): string {
+/** The native agent skill file (YAML front-matter + the playbook body + pack index). */
+function skillMarkdown(packRoot: string): string {
   return [
     '---',
     `name: ${SKILL_NAME}`,
@@ -101,7 +101,7 @@ function skillMarkdown(): string {
     '---',
     '',
     PLAYBOOK,
-    packIndexSection(`.claude/skills/${SKILL_NAME}/`),
+    packIndexSection(packRoot),
   ].join('\n');
 }
 
@@ -143,7 +143,7 @@ export type SetupEnvelope = SuccessEnvelope<{
 }>;
 
 export interface SetupOptions {
-  /** `--agent <codex|claude>` (required). */
+  /** `--agent <codex|claude|omp>` (required). */
   agent: string;
   /** The project to install into (defaults to `process.cwd()`). */
   cwd?: string | undefined;
@@ -165,8 +165,9 @@ export function normalizeAgent(value: string | undefined): SetupAgent {
   const name = (value ?? '').trim().toLowerCase();
   if (name === 'claude' || name === 'claude-code') return 'claude';
   if (name === 'codex') return 'codex';
+  if (name === 'omp' || name === 'oh-my-pi' || name === 'ohmy-pi') return 'omp';
   throw userError(
-    `setup requires --agent <codex|claude>${value ? ` (got "${value}")` : ''}`,
+    `setup requires --agent <codex|claude|omp>${value ? ` (got "${value}")` : ''}`,
     'setup',
   );
 }
@@ -205,7 +206,11 @@ export function runSetup(options: SetupOptions): SetupEnvelope {
   });
 
   const targets: Target[] =
-    agent === 'claude' ? claudeTargets(cwd) : codexTargets(cwd, home, writeGlobal, launch);
+    agent === 'claude'
+      ? claudeTargets(cwd)
+      : agent === 'omp'
+        ? ompTargets(cwd)
+        : codexTargets(cwd, home, writeGlobal, launch);
 
   const installed: string[] = [];
   const skipped: string[] = [];
@@ -225,13 +230,18 @@ export function runSetup(options: SetupOptions): SetupEnvelope {
           'zxs verify --json',
           'restart your agent to load the zx-vibes MCP server + skill (Claude Code asks you to approve a project MCP server)',
         ]
-      : writeGlobal
-        ? ['zxs verify --json', 'restart Codex to load the zx-vibes MCP server']
-        : [
+      : agent === 'omp'
+        ? [
             'zxs verify --json',
-            'trust this project in Codex: it reads .codex/config.toml only for a trusted project (or rerun with --write-global)',
-            'restart Codex to load the zx-vibes MCP server',
-          ];
+            'restart oh-my-pi (omp) to load the zx-vibes MCP server + skill from .omp/',
+          ]
+        : writeGlobal
+          ? ['zxs verify --json', 'restart Codex to load the zx-vibes MCP server']
+          : [
+              'zxs verify --json',
+              'trust this project in Codex: it reads .codex/config.toml only for a trusted project (or rerun with --write-global)',
+              'restart Codex to load the zx-vibes MCP server',
+            ];
   // A kept registration that starts something else (e.g. the bare `zxs-mcp` an older
   // setup wrote for what is now a local install) is not replaced without --force: say so.
   const stale = readMcpRegistrations(cwd).find(
@@ -274,9 +284,37 @@ function claudeTargets(cwd: string): Target[] {
   const skillRoot = resolve(cwd, '.claude', 'skills', SKILL_NAME);
   return [
     { abs: resolve(cwd, '.mcp.json'), content: '', mode: 'merge-mcp' },
-    { abs: resolve(skillRoot, 'SKILL.md'), content: skillMarkdown(), mode: 'write' },
+    {
+      abs: resolve(skillRoot, 'SKILL.md'),
+      content: skillMarkdown(`.claude/skills/${SKILL_NAME}/`),
+      mode: 'write',
+    },
     // The pack rides inside the skill directory, so the native skill mechanism
     // carries reference/skills/recipes along with SKILL.md (KP-PROD-PKG-001).
+    ...packTargets(skillRoot),
+  ];
+}
+
+/**
+ * The oh-my-pi (omp) target set: `.omp/mcp.json` (merged; omp uses the same
+ * `{ mcpServers: { … } }` JSON shape as Claude) + the playbook in `AGENTS.md` + the
+ * pack as a native skill under `.omp/skills/zx-vibes/` (omp discovers
+ * `<project>/.omp/skills/<name>/SKILL.md`). omp reads `AGENTS.md` natively.
+ */
+function ompTargets(cwd: string): Target[] {
+  const skillRoot = resolve(cwd, '.omp', 'skills', SKILL_NAME);
+  const packRoot = `.omp/skills/${SKILL_NAME}/`;
+  const packSection = packIndexSection(packRoot);
+  return [
+    { abs: resolve(cwd, '.omp', 'mcp.json'), content: '', mode: 'merge-mcp' },
+    { abs: resolve(skillRoot, 'SKILL.md'), content: skillMarkdown(packRoot), mode: 'write' },
+    {
+      abs: resolve(cwd, 'AGENTS.md'),
+      content: PLAYBOOK + packSection + '\n',
+      mode: 'merge-agents',
+      appendix: packSection,
+      marker: packRoot,
+    },
     ...packTargets(skillRoot),
   ];
 }
@@ -475,7 +513,7 @@ export function setupCommand(context: CommandContext): SetupEnvelope {
 export function configureSetupCommand(command: Command): void {
   command
     .description('Install the knowledge pack as native agent skills + register the MCP server')
-    .option('--agent <name>', 'target agent: codex | claude')
+    .option('--agent <name>', 'target agent: codex | claude | omp')
     .option('--write-global', 'write the Codex GLOBAL config (codex only)')
     .option('--force', 'overwrite managed files instead of preserving present ones')
     .option('--json', 'emit a single machine-readable JSON envelope');

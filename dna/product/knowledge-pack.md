@@ -28,7 +28,7 @@ ADR-0005** (how to model reference docs + agent skills).
 
 ## Packaging
 
-- [id: KP-PROD-PKG-001] The pack is packaged as **native agent skills** (Claude Code `/skills`, Codex config) and installed by `zxs setup` (`cli.md` CLI-PROD-SETUP-001), so the moat is discoverable without first scaffolding a project. [provenance: decision:ADR-0027]
+- [id: KP-PROD-PKG-001] The pack is packaged as **native agent skills** (Claude Code `/skills`, Codex config, oh-my-pi `.omp/skills/`) and installed by `zxs setup` (`cli.md` CLI-PROD-SETUP-001), so the moat is discoverable without first scaffolding a project. [provenance: decision:ADR-0027]
 
 ## Growth order (ADR-0027 D6)
 

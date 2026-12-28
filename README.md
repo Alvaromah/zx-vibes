@@ -9,7 +9,7 @@ ZX Spectrum vibe-coding toolkit for coding agents and humans.
 `zx-vibes` packs the whole feedback loop into one modern toolchain: scaffold a
 project, assemble Z80, run it on a fast headless emulator (~130× real
 hardware), read the screen back as text or PNG, debug, and gate everything
-behind a single `zxs verify`. Claude, Codex, and any MCP-capable agent can
+behind a single `zxs verify`. Claude, Codex, oh-my-pi, and any MCP-capable agent can
 drive it through the `zxs` CLI (every command speaks `--json`) or the bundled
 MCP server.
 
@@ -21,7 +21,7 @@ Requires Node.js 20+.
 npm install -g zx-vibes
 zxs new pong
 cd pong
-zxs setup --agent claude    # or: zxs setup --agent codex
+zxs setup --agent claude    # or: codex | omp (oh-my-pi)
 ```
 
 `zxs new` doesn't scaffold an empty loop — it's a small playable game that
@@ -30,7 +30,7 @@ is `src/main.asm`. `zxs setup` registers the MCP server and installs the
 agent playbook plus a knowledge pack (hardware reference, technique skills,
 CI-tested recipes) where your agent will find them.
 
-Now open your agent in the project — `claude` or `codex` — and paste:
+Now open your agent in the project — `claude`, `codex`, or `omp` — and paste:
 
 ```text
 Turn this project into Pong: two paddles (Q/A on the left, O/P on the
@@ -147,7 +147,7 @@ ZXS_REVENG=on zxs gfx find --z80 game.z80
 ## MCP server and agent setup
 
 `zxs-mcp` exposes structured build, run, screen, inspect, debug, keyboard,
-and state tools to MCP-capable agents. `zxs setup --agent <claude|codex>`
+and state tools to MCP-capable agents. `zxs setup --agent <claude|codex|omp>`
 does the wiring in one shot:
 
 - **claude** — merges a project `.mcp.json` (registering the `zx-vibes`
@@ -158,13 +158,18 @@ does the wiring in one shot:
 - **codex** — writes `.codex/config.toml` (project-local, or
   `~/.codex/config.toml` with `--write-global`), `AGENTS.md`, and the same
   knowledge pack under `.codex/zx-vibes/`.
+- **omp** — merges `.omp/mcp.json` (oh-my-pi's native
+  `{ mcpServers: … }` project config), installs the pack as a native skill
+  under `.omp/skills/zx-vibes/`, and appends the pack pointer to `AGENTS.md`.
 
-Both clients gate a project-level server. Claude Code asks you to approve a
-server from a project `.mcp.json` before it starts it. Codex reads a
-project's `.codex/config.toml` only when the project is trusted
+Claude Code and Codex gate a project-level server. Claude Code asks you to
+approve a server from a project `.mcp.json` before it starts it. Codex reads
+a project's `.codex/config.toml` only when the project is trusted
 (`trust_level = "trusted"` for it under `[projects]` in your Codex config);
 until then `codex mcp list` doesn't show `zx-vibes`. Trust the project in
-Codex, or register the server with `--write-global`.
+Codex, or register the server with `--write-global`. oh-my-pi loads
+`.omp/mcp.json` and `.omp/skills/` from the project by default (unless run
+with `--untrusted-project`).
 
 Setup is idempotent and non-destructive: existing files are reported as
 `skipped` unless you pass `--force`. The `zx-vibes` server is merged into an
