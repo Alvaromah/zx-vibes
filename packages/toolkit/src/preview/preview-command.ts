@@ -39,6 +39,7 @@ const LOG_TAIL_CHARS = 2000;
 
 interface PreviewCliOptions {
   blank?: boolean;
+  machine?: string;
   port?: string;
   strictPort?: boolean;
   watch?: boolean;
@@ -52,6 +53,7 @@ interface PreviewCliOptions {
 export interface PreviewParams {
   cwd: string;
   blank: boolean;
+  machine?: string | undefined;
   file: string | undefined;
   port: number;
   strictPort: boolean;
@@ -74,6 +76,7 @@ function readParams(context: CommandContext): PreviewParams {
   return {
     cwd: process.cwd(),
     blank: Boolean(options.blank),
+    machine: options.machine,
     file: context.args[0],
     port: parsePort(options.port),
     strictPort: Boolean(options.strictPort),
@@ -152,11 +155,22 @@ async function startServer(params: PreviewParams, token: string, onStop: (() => 
   server: PreviewServer;
   program: PreviewProgram;
 }> {
-  const program = resolvePreviewProgram({ cwd: params.cwd, blank: params.blank, file: params.file });
+  const program = resolvePreviewProgram({
+    cwd: params.cwd,
+    blank: params.blank,
+    machine: params.machine,
+    file: params.file,
+  });
   const watchPaths = params.watch ? watchPathsFor(params) : undefined;
   const watching = watchPaths !== undefined && watchPaths.length > 0;
   const rebuild = watching
-    ? (): PreviewProgram => resolvePreviewProgram({ cwd: params.cwd, blank: params.blank, file: params.file })
+    ? (): PreviewProgram =>
+        resolvePreviewProgram({
+          cwd: params.cwd,
+          blank: params.blank,
+          machine: params.machine,
+          file: params.file,
+        })
     : undefined;
   const server = await createPreviewServer({
     program,
@@ -258,11 +272,17 @@ export async function runPreviewDetach(params: PreviewParams): Promise<Envelope>
   }
 
   // Fail fast with the real error (build diagnostics, a corrupt file, an unsupported type).
-  resolvePreviewProgram({ cwd: params.cwd, blank: params.blank, file: params.file });
+  resolvePreviewProgram({
+    cwd: params.cwd,
+    blank: params.blank,
+    machine: params.machine,
+    file: params.file,
+  });
 
   const bin = findCliBin();
   const childArgs = [bin, 'preview', '--detached-child', '--port', String(params.port)];
   if (params.blank) childArgs.push('--blank');
+  if (params.machine !== undefined) childArgs.push('--machine', params.machine);
   if (params.strictPort) childArgs.push('--strict-port');
   if (params.watch) childArgs.push('--watch');
   if (params.file !== undefined) childArgs.push(params.file);
@@ -406,7 +426,8 @@ export function configurePreviewCommand(command: Command): void {
   command
     .description('Build + serve the project in the bundled core player (the human-review handoff)')
     .argument('[file]', 'serve a .z80 snapshot or a .tap/.tzx tape image (legacy `play` mode)')
-    .option('--blank', 'serve a clean 48K boot screen (legacy `boot` mode)')
+    .option('--blank', 'serve a clean boot screen (48K, or Next with --machine zxnext)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--port <n>', `HTTP port (default ${DEFAULT_PREVIEW_PORT})`)
     .option('--strict-port', 'fail instead of falling back when the port is busy')
     .option('--watch', 'poll the source and live-reload the player on a change (SSE)')

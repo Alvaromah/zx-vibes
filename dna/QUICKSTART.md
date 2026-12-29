@@ -59,6 +59,8 @@ with **exit 2** — so the gate genuinely fails if your code is absent or mis-sh
 | `timing/run-timing-fixtures.mjs` | `packages/ula/src/index.mjs` | the ULA timing API the runner invokes |
 | `machine/run-machine-fixtures.mjs` | `packages/machine/src/index.mjs` | the integrated 48K machine API the runner invokes |
 | `formats/run-format-fixtures.mjs` | `packages/machine/src/index.mjs` | the `.z80` read/write API the runner invokes |
+| `machine/run-next-fixtures.mjs`, `formats/run-nex-fixtures.mjs`, `screen/run-next-video-fixtures.mjs`, `screen/run-next-advanced-video-fixtures.mjs` | `packages/machine/src/index.mjs` | the `createNextMachine`/NextReg/MMU, `readNex`/`writeNex`, Next video (palette/ULA/Layer 2/compositor) and M4 advanced video (sprites/tilemap/copper/raster/LoRes/Timex/paging) APIs the runners invoke |
+| `audio/run-next-audio-fixtures.mjs` | `packages/machine/src/index.mjs` | the `createNextMachine`, Next audio (AY/TurboSound, DACs, mixer, capture) and DMA APIs the runner invokes |
 | `timing/run-floating-bus-fixtures.mjs`, `peripherals/run-kempston-fixtures.mjs`, `screen/run-screen-fixtures.mjs`, `formats/run-scr-fixtures.mjs` | `packages/ula/src/index.mjs` | the floating-bus, Kempston, screen-decode and `.scr` APIs each runner invokes |
 | `host-io/run-host-io-fixtures.mjs`, `formats/run-tap-fixtures.mjs`, `formats/run-tzx-fixtures.mjs`, `tape/run-tape-{pulses,edge-load,instant-load}-fixtures.mjs` | `packages/machine/src/index.mjs` | the port-`0xFE`, `.tap`/`.tzx` and tape pulse/loading APIs each runner invokes |
 | `keyboard/run-keyboard-fixtures.mjs`, `rom/run-rom-fixtures.mjs` | a reference model / the pinned ROM blob, both under `dna/conformance/` | nothing — they check the host keyboard model and the ROM artifact |
@@ -75,7 +77,7 @@ can be overridden with `--module <path>`.
   "name": "emu-regen", "private": true, "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "conformance:emulator": "node dna/conformance/cpu/run-cpu-exec-fixtures-self-test.mjs && node dna/conformance/cpu/run-fuse-suite.mjs --quiet && node dna/conformance/timing/run-timing-fixtures.mjs --quiet && node dna/conformance/timing/run-floating-bus-fixtures.mjs --quiet && node dna/conformance/peripherals/run-kempston-fixtures.mjs --quiet && node dna/conformance/screen/run-screen-fixtures.mjs --quiet && node dna/conformance/machine/run-machine-fixtures.mjs --quiet && node dna/conformance/host-io/run-host-io-fixtures.mjs --quiet && node dna/conformance/keyboard/run-keyboard-fixtures.mjs --quiet && node dna/conformance/formats/run-format-fixtures.mjs --quiet && node dna/conformance/formats/run-scr-fixtures.mjs --quiet && node dna/conformance/formats/run-tap-fixtures.mjs --quiet && node dna/conformance/formats/run-tzx-fixtures.mjs --quiet && node dna/conformance/rom/run-rom-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-pulses-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-edge-load-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-instant-load-fixtures.mjs --quiet",
+    "conformance:emulator": "node dna/conformance/cpu/run-cpu-exec-fixtures-self-test.mjs && node dna/conformance/cpu/run-fuse-suite.mjs --quiet && node dna/conformance/timing/run-timing-fixtures.mjs --quiet && node dna/conformance/timing/run-floating-bus-fixtures.mjs --quiet && node dna/conformance/peripherals/run-kempston-fixtures.mjs --quiet && node dna/conformance/screen/run-screen-fixtures.mjs --quiet && node dna/conformance/machine/run-machine-fixtures.mjs --quiet && node dna/conformance/machine/run-next-fixtures.mjs --quiet && node dna/conformance/formats/run-nex-fixtures.mjs --quiet && node dna/conformance/screen/run-next-video-fixtures.mjs --quiet && node dna/conformance/screen/run-next-advanced-video-fixtures.mjs --quiet && node dna/conformance/audio/run-next-audio-fixtures.mjs --quiet && node dna/conformance/host-io/run-host-io-fixtures.mjs --quiet && node dna/conformance/keyboard/run-keyboard-fixtures.mjs --quiet && node dna/conformance/formats/run-format-fixtures.mjs --quiet && node dna/conformance/formats/run-scr-fixtures.mjs --quiet && node dna/conformance/formats/run-tap-fixtures.mjs --quiet && node dna/conformance/formats/run-tzx-fixtures.mjs --quiet && node dna/conformance/rom/run-rom-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-pulses-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-edge-load-fixtures.mjs --quiet && node dna/conformance/tape/run-tape-instant-load-fixtures.mjs --quiet",
     "coverage:emulator": "node dna/conformance/coverage-check.mjs --area emulator"
   }
 }
@@ -105,7 +107,7 @@ machine-execution, snapshot-z80, z80-opcodes}.md` + `z80-opcodes.yaml`.
 
 ```bash
 npm run conformance:emulator
-npm run coverage:emulator        # expect: Coverage: 45/45 contract+fidelity rows covered [emulator]
+npm run coverage:emulator        # expect: Coverage: 51/51 contract+fidelity rows covered [emulator]
 ```
 
 The self-tests reject a wrong reference, and the runners exit 2 on a missing/wrong

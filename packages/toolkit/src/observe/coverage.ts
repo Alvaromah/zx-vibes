@@ -62,6 +62,8 @@ export interface CoverageOptions {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   frames?: number | undefined;
   keys?: string | undefined;
@@ -78,6 +80,8 @@ export function runCoverage(options: CoverageOptions = {}): CoverageEnvelope {
     z80: options.z80,
     tap: options.tap,
     sna: options.sna,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'coverage',
     stateSymbols: 'required',

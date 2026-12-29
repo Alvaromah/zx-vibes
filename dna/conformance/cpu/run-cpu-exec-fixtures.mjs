@@ -266,6 +266,12 @@ export async function runCpuExecFixtures(argv = process.argv.slice(2)) {
       const registers = buildRegisters(testCase.registers, testCase.name);
       const memory = buildMemory(testCase.memory, testCase.name);
       const io = buildIo(testCase.io, testCase.name);
+      // Optional instruction-set profile (ADR-0033). Absent = the classic Z80
+      // module contract, unchanged (no extra argument reaches the implementation).
+      const cpu = testCase.cpu ?? fixture.input.cpu;
+      const stepArgs = cpu === undefined
+        ? { registers, memory, io }
+        : { registers, memory, io, cpu };
       let result;
       try {
         if (kind === "cpu-run") {
@@ -280,7 +286,7 @@ export async function runCpuExecFixtures(argv = process.argv.slice(2)) {
           let total = 0;
           let guard = 0;
           while (total < budget) {
-            const stepResult = module.step({ registers: regs, memory, io });
+            const stepResult = module.step({ ...stepArgs, registers: regs });
             regs = stepResult.registers;
             total += stepResult.tStates;
             if ((guard += 1) > 100000) {
@@ -289,7 +295,7 @@ export async function runCpuExecFixtures(argv = process.argv.slice(2)) {
           }
           result = { registers: regs, tStates: total };
         } else {
-          result = module.step({ registers, memory, io });
+          result = module.step(stepArgs);
         }
       } catch (error) {
         failures.push(`${testCase.name}: step() threw: ${error instanceof Error ? error.message : String(error)}`);

@@ -123,6 +123,8 @@ export interface OpenSessionOptions {
   noSave?: boolean | undefined;
   /** Non-session source flags (used when there is no `--state`, or the file is new). */
   bin?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   /** Command name, so a sourcing/persist failure carries the command's stage. */
   stage?: string | undefined;
@@ -180,6 +182,8 @@ export function openSession(options: OpenSessionOptions = {}): MutationSession {
     const sourced = resolveObserveMachine({
       cwd,
       bin: options.bin,
+      nex: options.nex,
+      machine: options.machine,
       org: options.org,
       stage,
     });

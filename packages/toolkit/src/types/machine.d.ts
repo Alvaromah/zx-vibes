@@ -44,6 +44,10 @@ declare module '@zx-vibes/machine' {
 
   export class Machine {
     constructor(options?: MachineOptions);
+    /** Machine profile tag (ADR-0033/ADR-0034). */
+    profile: '48k' | 'zxnext';
+    /** Video-frame length in CPU T-states (48K: 69888; Next scales with turbo). */
+    readonly frameTStates: number;
     registers: MachineRegisters;
     memory: Uint8Array;
     io: MachineIo;
@@ -69,6 +73,338 @@ declare module '@zx-vibes/machine' {
   export function createMachine(options?: MachineOptions): Machine;
 
   export const RESET_REGISTERS: Readonly<Record<string, number>>;
+
+  // --- ZX Spectrum Next machine profile (next/next.mjs, ADR-0034) -----------
+  export interface NextMachineOptions {
+    registers?: Record<string, number>;
+    io?: MachineIo;
+    clock?: number;
+    ram?: Uint8Array;
+    rom?: Uint8Array;
+    nextRegs?: Uint8Array | ArrayLike<number>;
+  }
+  /** Next profile with the same 64 KiB `memory` contract plus 2 MiB RAM/NextRegs. */
+  export class NextMachine extends Machine {
+    constructor(options?: NextMachineOptions);
+    profile: 'zxnext';
+    ram: Uint8Array;
+    rom: Uint8Array;
+    nextRegs: Uint8Array;
+    video: {
+      palettes: Uint16Array;
+      paletteIndex: number;
+      palettePending: boolean;
+      paletteFirst: number;
+      paletteLast8: number;
+      paletteLastSecond: number;
+      clips: { x1: number; x2: number; y1: number; y2: number; index: number }[];
+      sprites: {
+        attributes: Uint8Array;
+        patterns: Uint8Array;
+        nextRegIndex: number;
+        portSpriteIndex: number;
+        portAttrByte: number;
+        portPatternSlot: number;
+        portPatternHalf: number;
+        portPatternByte: number;
+        status: number;
+      };
+      copper: {
+        memory: Uint8Array;
+        addr: number;
+        mode: number;
+        cpc: number;
+        pendingHigh: number;
+        time: number;
+        running: boolean;
+      };
+      videoDots: number;
+      lineOffset: number;
+      lineOffsetPending: number;
+      timexInterruptDisable: boolean;
+      rasterLines: {
+        valid: boolean;
+        nextRegs: Uint8Array;
+        palettes: Uint16Array;
+        spriteAttributes: Uint8Array;
+        clips: Uint8Array;
+        border: number;
+      }[] | null;
+    };
+    audio: {
+      ay: {
+        chips: {
+          regs: Uint8Array;
+          addr: number;
+          toneCount: Int32Array;
+          toneOutput: Uint8Array;
+          noiseDiv: number;
+          noiseCount: number;
+          noiseLfsr: number;
+          noiseOutput: number;
+          envCount: number;
+          envLevel: number;
+          envDir: number;
+          envHolding: boolean;
+          envStarted: boolean;
+        }[];
+        selected: number;
+        pans: [number, number, number];
+        ticks: number;
+      };
+      dac: { channels: Uint8Array };
+      beepBits: number;
+      lastMaster: number;
+      events: {
+        master: number;
+        type: string;
+        value?: number;
+        port?: number;
+        reg?: number;
+        bits?: number;
+      }[];
+      recording: boolean;
+      capture: unknown;
+      captureStartMaster: number;
+      overrideMaster: number | null;
+    };
+    dma: {
+      directionAtoB: boolean;
+      portAIsIO: boolean;
+      portBIsIO: boolean;
+      portAMode: number;
+      portBMode: number;
+      portAStart: number;
+      portBStart: number;
+      blockLength: number;
+      mode: number;
+      autoRestart: boolean;
+      ceWait: boolean;
+      prescaler: number;
+      timingA: number;
+      timingB: number;
+      readMask: number;
+      readSeq: string[];
+      readIndex: number;
+      pendingReadMask: boolean;
+      pending: string[];
+      addrA: number;
+      addrB: number;
+      transferred: number;
+      active: boolean;
+      statusEndOfBlock: boolean;
+      statusAtLeastOne: boolean;
+      nextTransferMaster: number;
+      periodMaster: number;
+      zilogMode: boolean;
+      transferring: boolean;
+    };
+    border: number;
+    l2Port: number;
+    l2Config: number;
+    l2Offset: number;
+    port7ffd: number;
+    selectedReg: number;
+    readonly frameTStates: number;
+    cpuMultiplier(): number;
+    cpuClockHz(): number;
+    isInterruptActive(t: number): boolean;
+    advanceVideo(tStates: number): void;
+    readNextReg(reg: number): number;
+    writeNextReg(reg: number, value: number): void;
+    loadBank(bank: number, bytes: Uint8Array): number;
+    bankBytes(bank: number): Uint8Array;
+    readPage(page: number, offset?: number): number;
+    writePage(page: number, bytes: Uint8Array, offset?: number): number;
+  }
+  export function createNextMachine(options?: NextMachineOptions): NextMachine;
+  export const NEXT_RESET_REGISTERS: Readonly<Record<string, number>>;
+  export const NEXT_BASE_FRAME_T_STATES: number;
+  export const NEXT_CPU_CLOCK_HZ: number;
+  export const NEXT_BANK_COUNT: number;
+  export const NEXT_PAGE_SIZE: number;
+  export const NEXT_RAM_PAGES: number;
+  export const NEXT_BACKING_PAGES: number;
+  export const NEXT_RAM_SIZE: number;
+  export const NEXT_ROM_PAGE: number;
+  export const NEXT_ROM_SIZE: number;
+  export const NEXT_MMU_RESET: readonly number[];
+
+  // --- .nex V1.0-V1.2 image codec (nex-format.mjs, ADR-0034) ----------------
+  export interface NexRequiredCore {
+    major: number;
+    minor: number;
+    subminor: number;
+  }
+  export interface NexHeader {
+    version: string;
+    ramRequired: 0 | 1;
+    border: number;
+    sp: number;
+    pc: number;
+    numExtraFiles: number;
+    loadScreenFlags: number;
+    loadBar: number;
+    loadBarColour: number;
+    loadDelay: number;
+    startDelay: number;
+    preserveNextRegs: boolean;
+    requiredCore: NexRequiredCore;
+    hiresColour: number;
+    entryBank: number;
+    fileHandleAddr: number;
+  }
+  export interface NexBank {
+    bank: number;
+    data: Uint8Array;
+  }
+  export interface NexImage {
+    header: NexHeader;
+    banks: NexBank[];
+    palette?: Uint8Array;
+    screens?: { kind: string; data: Uint8Array }[];
+  }
+  export interface WriteNexImage {
+    banks: { bank: number; data: Uint8Array | number[] }[];
+    pc: number;
+    sp?: number;
+    border?: number;
+    ramRequired?: 0 | 1;
+    entryBank?: number;
+    preserveNextRegs?: boolean;
+    requiredCore?: NexRequiredCore;
+    loadScreenFlags?: number;
+  }
+  export interface NextRgbaImage {
+    width: number;
+    height: number;
+    data: Uint8Array;
+  }
+  export interface Layer2PixelSample {
+    colour: number;
+    priority: boolean;
+  }
+  export interface TilemapPixelSample {
+    colour: number;
+    aboveUla: boolean;
+  }
+  export interface ResolvedSprite {
+    relative: boolean;
+    visible: boolean;
+    x: number;
+    y: number;
+    paletteOffset: number;
+    xmirror: number;
+    ymirror: number;
+    rotate: number;
+    xscale: number;
+    yscale: number;
+    h4: boolean;
+    n6: number;
+    patternSlot: number;
+    anchorT: number;
+  }
+  export interface SpritePixelSample {
+    colour: number;
+    index: number;
+  }
+  export const NEXT_FRAME_WIDTH: number;
+  export const NEXT_FRAME_HEIGHT: number;
+  export const NEXT_FRAME_SIZE: number;
+  export function renderNextFrame(machine: NextMachine, options?: { frame?: number }): NextRgbaImage;
+  export function nextBorderRgb(machine: NextMachine, colour?: number): [number, number, number];
+  export function applyNexLoaderDefaults(machine: NextMachine): void;
+  export function readUlaImage(machine: NextMachine): Uint8Array;
+  export function ulaScreenBank(nextRegs: Uint8Array): number;
+  export function sampleLayer2Pixel(machine: NextMachine, globalX: number, globalY: number, half?: number): Layer2PixelSample | null;
+  export function sampleTilemapPixel(machine: NextMachine, globalX: number, globalY: number, half?: number): TilemapPixelSample | null;
+  export function tilemapEnabled(nextRegs: Uint8Array): boolean;
+  export function readTilemapMemory(machine: NextMachine, bank7: boolean, offset: number): number;
+  export function renderUlaPixel(machine: NextMachine, x: number, y: number, frame?: number, half?: number, ignoreDisable?: boolean): number | null;
+  export function sampleLoresPixel(machine: NextMachine, x: number, y: number): number | null;
+  export function resolveSprites(machine: NextMachine): (ResolvedSprite | null)[];
+  export function sampleResolvedSprite(machine: NextMachine, d: ResolvedSprite | null, gx: number, gy: number): number;
+  export function spritesOnLine(resolved: (ResolvedSprite | null)[], gy: number): number[];
+  export function sampleSpritesPixel(
+    machine: NextMachine,
+    gx: number,
+    gy: number,
+    options?: { resolved?: (ResolvedSprite | null)[]; active?: number[]; trackStatus?: boolean },
+  ): SpritePixelSample | null;
+  export function readSpriteAttribute(sprites: NextMachine['video']['sprites'], index: number, byteIndex: number): number;
+  export function writeSpriteAttribute(sprites: NextMachine['video']['sprites'], index: number, byteIndex: number, value: number): void;
+  export function readSpriteStatus(sprites: NextMachine['video']['sprites']): number;
+  export function readCopperReg(copper: NextMachine['video']['copper'], reg: number): number | undefined;
+  export function copperWaitTime(video: { videoDots: number; lineOffset: number }, lineValue: number, h: number, atDots?: number): number;
+  export function activeVideoLine(machine: NextMachine): number;
+  export function rasterPosition(video: { videoDots: number; lineOffset: number }, videoDots?: number): { frameIndex: number; frameLine: number; dot: number; lineNumber: number };
+  export function lineInterruptWindowActive(machine: NextMachine, t: number, multiplier: number): boolean;
+  export interface NextAudioLevels {
+    left: number;
+    right: number;
+    ear: number;
+    mic: number;
+    ay: { left: number; right: number };
+    dac: { left: number; right: number };
+    pi: number;
+  }
+  export const AUDIO_MASTER_HZ: number;
+  export const AUDIO_SILENT_SUM: number;
+  export const AUDIO_PI_REST: number;
+  export function nextAudioLevels(machine: NextMachine): NextAudioLevels;
+  export function mixNextAudioLevels(machine: NextMachine): NextAudioLevels;
+  export function audioSumToPcm(sum: number): number;
+  export function beginAudioCapture(machine: NextMachine): void;
+  export function endAudioCapture(machine: NextMachine): void;
+  export function renderNextAudioCapturePcm(machine: NextMachine, sampleRate?: number): Int16Array;
+  export function syncAudio(machine: NextMachine): void;
+  export function mixAy(ayState: NextMachine['audio']['ay'], nextRegs: Uint8Array): { left: number; right: number };
+  export function mixDac(dacState: NextMachine['audio']['dac']): { left: number; right: number };
+  export function writeAyAddressPort(machine: NextMachine, value: number): void;
+  export function writeAyDataPort(machine: NextMachine, value: number): void;
+  export function readAyAddressPort(machine: NextMachine): number;
+  export function readAyInfoPort(machine: NextMachine): number;
+  export function writeDacPort(machine: NextMachine, port: number, value: number): boolean;
+  export function writeDacNextReg(machine: NextMachine, reg: number, value: number): boolean;
+  export function writeBeeperBits(machine: NextMachine, value: number): void;
+  export function readDmaPort(machine: NextMachine): number;
+  export function writeDmaPort(machine: NextMachine, port: number, value: number): void;
+  export function advanceDma(machine: NextMachine): void;
+  export function frameInterruptWindowActive(machine: NextMachine, t: number, multiplier: number): boolean;
+  export function nextInterruptActive(machine: NextMachine, t: number, multiplier: number): boolean;
+  // NextMachine audio helpers (also available as methods on the instance).
+  export const NEXT_FRAME_LINES: number;
+  export const NEXT_LINE_DOTS: number;
+  export const NEXT_FRAME_DOTS: number;
+  export const NEXT_FRAME_BASE_T: number;
+  export const SPRITE_STATUS_COLLISION: number;
+  export const SPRITE_STATUS_MAX: number;
+  export function layer2Visible(nextRegs: Uint8Array): boolean;
+  export function layer2Mode(nextRegs: Uint8Array): number;
+  export function layer2ScrollX(nextRegs: Uint8Array): number;
+  export function paletteFrom8(value: number): number;
+  export function paletteEntryFromBank(
+    video: NextMachine['video'],
+    bank: number,
+    index: number,
+  ): number;
+  export function paletteEntry(
+    video: NextMachine['video'],
+    nextRegs: Uint8Array,
+    layer: 'ula' | 'layer2' | 'sprites' | 'tilemap',
+    index: number,
+  ): number;
+  export function paletteRgb8(value: number): [number, number, number];
+  export function paletteRgb9(colour9: number): [number, number, number];
+  export function readNex(input: Uint8Array | number[]): NexImage;
+  export function writeNex(image: WriteNexImage): Uint8Array;
+  export const NEX_SIGNATURE: string;
+  export const NEX_HEADER_SIZE: number;
+  export const NEX_VERSIONS: readonly string[];
+  export const NEX_WRITE_VERSION: string;
+  export const NEX_MAX_BANKS: number;
+  export const NEX_BANK_ORDER: readonly number[];
+  export const NEX_LOADING_SCREEN_BLOCKS: readonly { flag: number; size: number; kind: string }[];
 
   // --- .z80 snapshot codec (snapshot-z80.mjs) -------------------------------
   // The community .z80 snapshot format: registers + 64 KB memory + border. WRITES

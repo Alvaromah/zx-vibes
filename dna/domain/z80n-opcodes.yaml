@@ -1,0 +1,131 @@
+# ZX Spectrum Next Z80N extended instruction table (assembler-visible encodings,
+# timing, and flags). Compressed schema, same loader conventions as
+# z80-opcodes.yaml; normalized by the Z80 opcode loader (`normalizeTable`) so
+# derived fields (lengthBytes, default flags, caseInsensitive) are NOT written
+# here.
+#
+# Slot tokens are case-sensitive: `n` (8-bit register-number immediate), `m`
+# (second 8-bit immediate, NEXTREG value), `nn` (16-bit immediate, emitted as the
+# byte pair `nn-low`/`nn-high` or `nn-high`/`nn-low` for PUSH nn's big-endian
+# operand). Reserved tokens are distinct from register names (`A` in `NEXTREG
+# n,A` is the accumulator, not a slot).
+#
+# Authority: SpecNext Wiki "Extended Z80 instruction set" (oldid 42035) crossed
+# against the T80N core 3.02.03 (the definitive Z80N behaviour/timing source, per
+# the Emulator Test Suites provenance note). Where the wiki's table and its
+# per-instruction prose disagree, the table value is used and the decision is
+# recorded in .harness/decisions.md ADR-0033.
+schemaVersion: 1
+status: partial
+purpose: "Assembler-visible Z80N (ZX Spectrum Next) instruction encodings, timing, and flags."
+defaults:
+  caseInsensitive: true
+  provenance: next-spec
+  flags: { affected: [], unchanged: [S, Z, "5", H, "3", PV, N, C] }
+sources:
+  next-spec:
+    title: "ZX Spectrum Next extended Z80 instruction set (SpecNext Wiki oldid 42035) and T80N core 3.02.03"
+    url: "https://wiki.specnext.dev/Extended_Z80_instruction_set"
+    usedFor:
+      - "SWAPNIB / MIRROR A encodings and non-flag effects"
+      - "TEST n flag computation"
+      - "BSLA/BSRA/BSRL/BSRF/BRLC DE,B barrel shift and rotate encodings"
+      - "MUL D,E encoding and flag preservation"
+      - "ADD HL/DE/BC,A (carry cleared, other flags preserved) and ADD HL/DE/BC,nn"
+      - "PUSH nn big-endian immediate encoding"
+      - "OUTINB, NEXTREG n,m / n,A / A,n, PIXELDN, PIXELAD, SETAE, JP (C)"
+      - "LDIX/LDDX/LDIRX/LDDRX/LDPIRX transparency-skip block transfers and LDI-class flags"
+      - "LDWS copy with L and D increments and INC D flags"
+
+instructions:
+  - { id: Z80N-OPC-SWAPNIB-001, syntax: "SWAPNIB", bytes: ["ED", "23"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-MIRROR-A-001, syntax: "MIRROR A", bytes: ["ED", "24"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - id: Z80N-OPC-TEST-N-001
+    syntax: "TEST n"
+    bytes: ["ED", "27", "n"]
+    t: 11
+    m: 3
+    flags: { affected: [S, Z, "5", H, "3", PV, N, C], unchanged: [] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - { id: Z80N-OPC-BSLA-DE-B-001, syntax: "BSLA DE,B", bytes: ["ED", "28"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-BSRA-DE-B-001, syntax: "BSRA DE,B", bytes: ["ED", "29"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-BSRL-DE-B-001, syntax: "BSRL DE,B", bytes: ["ED", "2A"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-BSRF-DE-B-001, syntax: "BSRF DE,B", bytes: ["ED", "2B"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-BRLC-DE-B-001, syntax: "BRLC DE,B", bytes: ["ED", "2C"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-MUL-D-E-001, syntax: "MUL D,E", bytes: ["ED", "30"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - id: Z80N-OPC-ADD-HL-A-001
+    syntax: "ADD HL,A"
+    bytes: ["ED", "31"]
+    t: 8
+    m: 2
+    flags: { affected: [C], unchanged: [S, Z, "5", H, "3", PV, N] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-ADD-DE-A-001
+    syntax: "ADD DE,A"
+    bytes: ["ED", "32"]
+    t: 8
+    m: 2
+    flags: { affected: [C], unchanged: [S, Z, "5", H, "3", PV, N] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-ADD-BC-A-001
+    syntax: "ADD BC,A"
+    bytes: ["ED", "33"]
+    t: 8
+    m: 2
+    flags: { affected: [C], unchanged: [S, Z, "5", H, "3", PV, N] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - { id: Z80N-OPC-ADD-HL-NN-001, syntax: "ADD HL,nn", bytes: ["ED", "34", "nn-low", "nn-high"], t: 16, m: 4, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-ADD-DE-NN-001, syntax: "ADD DE,nn", bytes: ["ED", "35", "nn-low", "nn-high"], t: 16, m: 4, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-ADD-BC-NN-001, syntax: "ADD BC,nn", bytes: ["ED", "36", "nn-low", "nn-high"], t: 16, m: 4, conformance: [ASM-EMIT-Z80N-001] }
+  # PUSH nn is the only big-endian immediate operand in the Z80/Z80N family.
+  - { id: Z80N-OPC-PUSH-NN-001, syntax: "PUSH nn", bytes: ["ED", "8A", "nn-high", "nn-low"], t: 23, m: 6, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-OUTINB-001, syntax: "OUTINB", bytes: ["ED", "90"], t: 16, m: 4, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-NEXTREG-N-M-001, syntax: "NEXTREG n,m", bytes: ["ED", "91", "n", "m"], t: 20, m: 5, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-NEXTREG-N-A-001, syntax: "NEXTREG n,A", bytes: ["ED", "92", "n"], t: 17, m: 5, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-PIXELDN-001, syntax: "PIXELDN", bytes: ["ED", "93"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-PIXELAD-001, syntax: "PIXELAD", bytes: ["ED", "94"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-SETAE-001, syntax: "SETAE", bytes: ["ED", "95"], t: 8, m: 2, conformance: [ASM-EMIT-Z80N-001] }
+  - { id: Z80N-OPC-JP-C-001, syntax: "JP (C)", bytes: ["ED", "98"], t: 13, m: 4, conformance: [ASM-EMIT-Z80N-001] }
+  - id: Z80N-OPC-LDIX-001
+    syntax: "LDIX"
+    bytes: ["ED", "A4"]
+    t: 16
+    m: 4
+    flags: { affected: ["5", H, "3", PV, N], unchanged: [S, Z, C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-LDWS-001
+    syntax: "LDWS"
+    bytes: ["ED", "A5"]
+    t: 14
+    m: 4
+    flags: { affected: [S, Z, "5", H, "3", PV, N], unchanged: [C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-LDDX-001
+    syntax: "LDDX"
+    bytes: ["ED", "AC"]
+    t: 16
+    m: 4
+    flags: { affected: ["5", H, "3", PV, N], unchanged: [S, Z, C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-LDIRX-001
+    syntax: "LDIRX"
+    bytes: ["ED", "B4"]
+    t: [21, 16]
+    m: [5, 4]
+    flags: { affected: ["5", H, "3", PV, N], unchanged: [S, Z, C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-LDPIRX-001
+    syntax: "LDPIRX"
+    bytes: ["ED", "B7"]
+    t: [21, 16]
+    m: [5, 4]
+    flags: { affected: ["5", H, "3", PV, N], unchanged: [S, Z, C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - id: Z80N-OPC-LDDRX-001
+    syntax: "LDDRX"
+    bytes: ["ED", "BC"]
+    t: [21, 16]
+    m: [5, 4]
+    flags: { affected: ["5", H, "3", PV, N], unchanged: [S, Z, C] }
+    conformance: [ASM-EMIT-Z80N-001]
+  - { id: Z80N-OPC-NEXTREG-A-N-001, syntax: "NEXTREG A,n", bytes: ["ED", "C7", "n"], t: 12, m: 3, conformance: [ASM-EMIT-Z80N-001] }

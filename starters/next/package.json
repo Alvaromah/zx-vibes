@@ -1,0 +1,19 @@
+{
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "doctor": "zxs doctor",
+    "build": "zxs build --nex",
+    "run": "zxs run --frames 300 --screenshot screen.png --json",
+    "test": "zxs test tests",
+    "verify": "zxs verify",
+    "preview": "zxs preview --watch",
+    "wav": "zxs run --frames 300 --wav next.wav --json",
+    "zxs": "zxs"
+  },
+  "devDependencies": {
+    "zx-vibes": "^0.8.0"
+  }
+}

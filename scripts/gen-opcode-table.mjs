@@ -19,6 +19,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadZ80OpcodeTable } from "../dna/conformance/domain/z80-opcodes-check.mjs";
+import { loadZ80NTable } from "../dna/conformance/domain/z80n-opcodes-check.mjs";
 
 const thisDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(thisDir, "..");
@@ -32,7 +33,17 @@ export const GENERATED_PATH = path.join(
   "z80-opcodes-table.ts",
 );
 
+export const GENERATED_Z80N_PATH = path.join(
+  repoRoot,
+  "packages",
+  "asm",
+  "src",
+  "generated",
+  "z80n-opcodes-table.ts",
+);
+
 const SOURCE_REL = "dna/domain/z80-opcodes.yaml";
+const SOURCE_Z80N_REL = "dna/domain/z80n-opcodes.yaml";
 
 // --- Projection (faithful, deterministic key order) --------------------------
 
@@ -150,12 +161,44 @@ export async function generateOpcodeTableSource(file) {
   );
 }
 
+const Z80N_HEADER = `// GENERATED FILE — DO NOT EDIT BY HAND.
+//
+// Projection of the normalized Z80N opcode table (the single authority,
+// ${SOURCE_Z80N_REL}) produced via the conformance normalizeTable().
+// The assembler's encoder consumes this table only under target "z80n"
+// (ADR-0033); the disassembler decodes Z80N under the same target. The
+// round-trip gate (ASM-ROUNDTRIP-001) keeps the two in step.
+//
+//   Regenerate:  node scripts/gen-opcode-table.mjs
+//   Drift-gated: node scripts/check-opcode-table-drift.mjs  (run by \`pnpm check:drift\`)
+
+import type { OpcodeEntry } from './z80-opcodes-table.js';
+`;
+
+export async function generateZ80NOpcodeTableSource(file) {
+  const table = await loadZ80NTable(file);
+  const entries = projectEntries(table);
+  const rows = entries.map((entry) => `  ${JSON.stringify(entry)},`).join("\n");
+  return (
+    `${Z80N_HEADER}\n` +
+    `export const Z80N_OPCODE_TABLE: readonly OpcodeEntry[] = [\n${rows}\n];\n\n` +
+    `export const Z80N_OPCODE_TABLE_ENTRY_COUNT = ${entries.length};\n`
+  );
+}
+
 async function main() {
   const source = await generateOpcodeTableSource();
   await mkdir(path.dirname(GENERATED_PATH), { recursive: true });
   await writeFile(GENERATED_PATH, source, "utf8");
-  const lineCount = source.split("\n").length;
-  console.warn(`generated ${path.relative(repoRoot, GENERATED_PATH)} (${lineCount} lines)`);
+  console.warn(
+    `generated ${path.relative(repoRoot, GENERATED_PATH)} (${source.split("\n").length} lines)`,
+  );
+  const z80nSource = await generateZ80NOpcodeTableSource();
+  await mkdir(path.dirname(GENERATED_Z80N_PATH), { recursive: true });
+  await writeFile(GENERATED_Z80N_PATH, z80nSource, "utf8");
+  console.warn(
+    `generated ${path.relative(repoRoot, GENERATED_Z80N_PATH)} (${z80nSource.split("\n").length} lines)`,
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

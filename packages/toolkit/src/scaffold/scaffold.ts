@@ -33,6 +33,7 @@ import {
   DEFAULT_ASSEMBLER,
   DEFAULT_ORG,
   DEFAULT_OUT_DIR,
+  normalizeMachine,
   resolveConfig,
 } from '../config/config.js';
 import { successEnvelope, userError, type SuccessEnvelope } from '../output/envelope.js';
@@ -43,6 +44,9 @@ import {
   GAME_SMOKE_TEST_JSON,
   LIB_KEYS_ASM,
   LIB_SCREEN_ASM,
+  NEXT_MAIN_ASM,
+  NEXT_PLAYBOOK,
+  NEXT_SMOKE_TEST_JSON,
   PLATFORMER_MAIN_ASM,
   PLATFORMER_SMOKE_TEST_JSON,
 } from './templates.js';
@@ -105,6 +109,62 @@ export const SMOKE_TEST_JSON = `${JSON.stringify(
   2,
 )}\n`;
 
+/** Minimal Next entry laid into `tests/smoke.asm` by `zxs init --machine zxnext`. */
+export const NEXT_ENTRY_ASM = [
+  '; Minimal zx-vibes entry point — a HALT-synced ZX Spectrum Next loop.',
+  '; Direct boot has no ROM ISR, so it installs its own IM 2 handler.',
+  '        ORG 0x8000',
+  'start:',
+  '        ld sp, 0xFF00',
+  '        ld a, 2',
+  '        out (0xFE), a',
+  '        ld a, 0x12',
+  '        swapnib',
+  '        mirror',
+  '        ld (0x9001), a',
+  '        nextreg 0x50, 0x20',
+  '        ld hl, isr',
+  '        ld (0x00FF), hl',
+  '        xor a',
+  '        ld i, a',
+  '        im 2',
+  '        ei',
+  '        ld a, 0x2A',
+  '        ld (0x9000), a',
+  'main:',
+  '        halt',
+  '        jr main',
+  'isr:',
+  '        push af',
+  '        ld a, (0x9002)',
+  '        inc a',
+  '        ld (0x9002), a',
+  '        pop af',
+  '        ei',
+  '        reti',
+  '',
+].join('\n');
+
+/** Green Next smoke suite for `zxs init --machine zxnext`. */
+export const NEXT_INIT_SMOKE_TEST_JSON = `${JSON.stringify(
+  {
+    build: 'smoke.asm',
+    machine: 'zxnext',
+    frames: 30,
+    assert: [
+      { type: 'status', equals: 'ok' },
+      { type: 'haltSynced', equals: true },
+      { type: 'frameBudget', maxOverrunFrames: 0 },
+      { type: 'borderColor', equals: 2 },
+      { type: 'memEquals', addr: '0x9000', hex: '2A' },
+      { type: 'memEquals', addr: '0x9001', hex: '84' },
+      { type: 'memInRange', addr: '0x9002', min: 1, max: 40 },
+    ],
+  },
+  null,
+  2,
+)}\n`;
+
 /** Ignore the generated artifacts `clean` removes. */
 export const GITIGNORE = ['build/', '.zxs/', ''].join('\n');
 
@@ -158,6 +218,18 @@ inspect the session instead of a fresh boot. Remove generated artifacts with \`z
 
 This is a minimal starting playbook. Install the full knowledge pack (skills,
 reference docs, recipes) with \`zxs setup --agent <codex|claude>\`.
+
+## ZX Spectrum Next
+
+The Next profile is opt-in: set \`"machine": "zxnext"\` in \`zx.config.json\`, or
+pass \`--machine zxnext\` (or \`ZXS_MACHINE=zxnext\`). Scaffold one with
+\`zxs new <name> --template next\` (or \`--machine zxnext\`); onboard existing Next
+source with \`zxs init --machine zxnext\`. The assembler targets Z80N, the screen
+renders the Next compositor, \`zxs build --nex\` emits a \`.nex\` V1.2 image, and
+\`zxs run --wav next.wav\` captures stereo Next audio. There is no NextZXOS ROM
+ISR in direct boot: install your own IM 2 handler (see the \`next-profile\` skill
+and the \`next-copper-split\` recipe in the installed knowledge pack) rather than
+\`im 1; ei; halt\`. 48K projects keep working unchanged.
 `;
 
 // --- envelopes --------------------------------------------------------------
@@ -195,8 +267,10 @@ export interface NewOptions {
   name: string;
   /** Project root the directory is created under (defaults to `process.cwd()`). */
   cwd?: string | undefined;
-  /** `--template <game|platformer>` (default `game`); recorded as config metadata. */
+  /** `--template <game|platformer|next>` (default `game`, or `next` with `--machine zxnext`). */
   template?: string | undefined;
+  /** `--machine <48k|zxnext>`; `zxnext` selects the Next starter when no template is given. */
+  machine?: string | undefined;
 }
 
 export interface InitOptions {
@@ -204,6 +278,8 @@ export interface InitOptions {
   cwd?: string | undefined;
   /** `--force`: overwrite managed files instead of preserving present ones. */
   force?: boolean | undefined;
+  /** `--machine <48k|zxnext>` (default 48k); `zxnext` writes a Next config and smoke suite. */
+  machine?: string | undefined;
 }
 
 export interface CleanOptions {
@@ -223,14 +299,24 @@ export function runNew(options: NewOptions): NewEnvelope {
   const name = options.name;
   validateProjectName(name);
 
-  const template = (options.template ?? DEFAULT_TEMPLATE).trim() || DEFAULT_TEMPLATE;
+  const machineChoice = options.machine !== undefined ? normalizeMachine(options.machine) : undefined;
+  const requestedTemplate = (options.template ?? '').trim();
+  const template = requestedTemplate || (machineChoice === 'zxnext' ? 'next' : DEFAULT_TEMPLATE);
   validateTemplate(template);
+  const spec = TEMPLATES[template]!;
+  const machine = machineChoice ?? spec.machine ?? '48k';
+  if (template === 'next' && machine !== 'zxnext') {
+    throw userError('--template next requires the zxnext machine profile (use --machine zxnext)', 'new');
+  }
+  if (requestedTemplate !== '' && template !== 'next' && machine === 'zxnext') {
+    throw userError(`--template ${template} is a 48K starter; use --template next for zxnext`, 'new');
+  }
   const dir = resolve(cwd, name);
   if (existsSync(dir)) {
     throw userError(`Cannot create project "${name}": the target directory already exists`, 'new');
   }
 
-  const files = writeFiles(dir, newProjectFiles(name, template), false).created;
+  const files = writeFiles(dir, newProjectFiles(name, template, machine), false).created;
   return successEnvelope('new', {
     name,
     dir: portableRel(dir, cwd),
@@ -246,9 +332,24 @@ export function runNew(options: NewOptions): NewEnvelope {
  * and asserts that entry; both INCLUDE the shared `lib/` modules. Content is byte-seeded
  * from `starters/` (see `./templates.ts`).
  */
-const TEMPLATES: Record<string, { main: string; smoke: string }> = {
-  game: { main: GAME_MAIN_ASM, smoke: GAME_SMOKE_TEST_JSON },
-  platformer: { main: PLATFORMER_MAIN_ASM, smoke: PLATFORMER_SMOKE_TEST_JSON },
+const TEMPLATES: Record<
+  string,
+  { main: string; smoke: string; lib: boolean; playbook: string; machine?: 'zxnext' }
+> = {
+  game: { main: GAME_MAIN_ASM, smoke: GAME_SMOKE_TEST_JSON, lib: true, playbook: PLAYBOOK },
+  platformer: {
+    main: PLATFORMER_MAIN_ASM,
+    smoke: PLATFORMER_SMOKE_TEST_JSON,
+    lib: true,
+    playbook: PLAYBOOK,
+  },
+  next: {
+    main: NEXT_MAIN_ASM,
+    smoke: NEXT_SMOKE_TEST_JSON,
+    lib: false,
+    playbook: NEXT_PLAYBOOK,
+    machine: 'zxnext',
+  },
 };
 
 /** The template names `new --template` accepts (help text + error messages). */
@@ -274,19 +375,24 @@ function validateTemplate(template: string): void {
  * shared `lib/`; the smoke suite builds and asserts that actual entry (`../src/main.asm`),
  * so editing the game and re-running `zxs verify` is a genuine regression check.
  */
-function newProjectFiles(name: string, template: string): Array<[string, string]> {
+function newProjectFiles(name: string, template: string, machine: string): Array<[string, string]> {
   const spec = TEMPLATES[template] ?? TEMPLATES[DEFAULT_TEMPLATE]!;
   const main = spec.main.split('__NAME__').join(name);
-  return [
-    ['zx.config.json', configJson({ name, template })],
+  const playbook = spec.playbook.split('__NAME__').join(name);
+  const entries: Array<[string, string]> = [
+    ['zx.config.json', configJson({ name, template, machine })],
     [SCAFFOLD_ENTRY, main],
-    ['lib/screen.asm', LIB_SCREEN_ASM],
-    ['lib/keys.asm', LIB_KEYS_ASM],
-    ['tests/smoke.test.json', spec.smoke],
-    ['AGENTS.md', PLAYBOOK],
-    ['CLAUDE.md', PLAYBOOK],
-    ['.gitignore', GITIGNORE],
   ];
+  if (spec.lib) {
+    entries.push(['lib/screen.asm', LIB_SCREEN_ASM], ['lib/keys.asm', LIB_KEYS_ASM]);
+  }
+  entries.push(
+    ['tests/smoke.test.json', spec.smoke],
+    ['AGENTS.md', playbook],
+    ['CLAUDE.md', playbook],
+    ['.gitignore', GITIGNORE],
+  );
+  return entries;
 }
 
 /**
@@ -322,8 +428,9 @@ export function runInit(options: InitOptions = {}): InitEnvelope {
   const cwd = resolve(options.cwd ?? process.cwd());
   const force = options.force ?? false;
   const name = basename(cwd) || 'zx-project';
+  const machine = normalizeMachine(options.machine ?? '48k');
 
-  const { created, skipped } = writeFiles(cwd, initProjectFiles(name), force);
+  const { created, skipped } = writeFiles(cwd, initProjectFiles(name, machine), force);
   return successEnvelope('init', {
     created,
     skipped,
@@ -337,13 +444,15 @@ export function runInit(options: InitOptions = {}): InitEnvelope {
  * `src/main.asm` — `init` onboards a repo that supplies its own entry; it only adds the
  * contract + the self-contained smoke suite (which proves the toolchain on its own).
  */
-function initProjectFiles(name: string): Array<[string, string]> {
+function initProjectFiles(name: string, machine: string): Array<[string, string]> {
+  const next = machine === 'zxnext';
+  const playbook = next ? NEXT_PLAYBOOK.split('__NAME__').join(name) : PLAYBOOK;
   return [
-    ['zx.config.json', configJson({ name })],
-    ['tests/smoke.asm', ENTRY_ASM],
-    ['tests/smoke.test.json', SMOKE_TEST_JSON],
-    ['AGENTS.md', PLAYBOOK],
-    ['CLAUDE.md', PLAYBOOK],
+    ['zx.config.json', configJson({ name, machine })],
+    ['tests/smoke.asm', next ? NEXT_ENTRY_ASM : ENTRY_ASM],
+    ['tests/smoke.test.json', next ? NEXT_INIT_SMOKE_TEST_JSON : SMOKE_TEST_JSON],
+    ['AGENTS.md', playbook],
+    ['CLAUDE.md', playbook],
   ];
 }
 
@@ -415,7 +524,7 @@ function cleanTargets(cwd: string): { targets: string[]; entry: string | undefin
 // --- shared helpers ---------------------------------------------------------
 
 /** Build a `zx.config.json` body (CFG-PROD-* defaults; `template` is optional metadata). */
-function configJson(meta: { name: string; template?: string }): string {
+function configJson(meta: { name: string; template?: string; machine?: string }): string {
   const config: Record<string, string> = {
     name: meta.name,
     entry: SCAFFOLD_ENTRY,
@@ -424,6 +533,7 @@ function configJson(meta: { name: string; template?: string }): string {
     outDir: DEFAULT_OUT_DIR,
   };
   if (meta.template !== undefined) config.template = meta.template;
+  if (meta.machine === 'zxnext') config.machine = 'zxnext';
   config.toolkit = TOOLKIT_ID;
   return `${JSON.stringify(config, null, 2)}\n`;
 }
@@ -467,7 +577,7 @@ function portableRel(path: string, cwd: string): string {
 
 /** The `new` command handler: maps the CLI context onto {@link runNew}. */
 export function newCommand(context: CommandContext): NewEnvelope {
-  const options = context.options as { template?: string };
+  const options = context.options as { template?: string; machine?: string };
   // `--no-install` is accepted for surface-compatibility (CLI-PROD-NEW-001) but is a
   // no-op: the generated project carries no package.json to install — it targets a
   // globally-installed `zxs`. Nothing to thread through here.
@@ -475,23 +585,25 @@ export function newCommand(context: CommandContext): NewEnvelope {
     name: context.args[0] ?? '',
     cwd: process.cwd(),
     template: options.template,
+    machine: options.machine,
   });
 }
 
 /** Declare the `new` command's argument + flags (CLI-PROD-NEW-001). */
 export function configureNewCommand(command: Command): void {
   command
-    .description('Scaffold a fresh ZX Spectrum 48K project')
+    .description('Scaffold a fresh ZX Spectrum 48K or Next project')
     .argument('<name>', 'project directory name to create')
-    .option('--template <name>', 'starter template (game|platformer; default game)')
+    .option('--template <name>', 'starter template (game|platformer|next; default game, or next with --machine zxnext)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--no-install', 'skip dependency install (no-op for the minimal scaffold)')
     .option('--json', 'emit a single machine-readable JSON envelope');
 }
 
 /** The `init` command handler: maps the CLI context onto {@link runInit}. */
 export function initCommand(context: CommandContext): InitEnvelope {
-  const options = context.options as { force?: boolean };
-  return runInit({ cwd: process.cwd(), force: options.force });
+  const options = context.options as { force?: boolean; machine?: string };
+  return runInit({ cwd: process.cwd(), force: options.force, machine: options.machine });
 }
 
 /** Declare the `init` command's flags (CLI-PROD-INIT-001). */
@@ -499,6 +611,7 @@ export function configureInitCommand(command: Command): void {
   command
     .description('Scaffold the toolkit contract into an existing directory')
     .option('--force', 'overwrite managed files instead of preserving present ones')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--json', 'emit a single machine-readable JSON envelope');
 }
 

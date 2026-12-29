@@ -33,6 +33,7 @@ import {
   flashPhase,
   kempstonDecodes,
 } from '@zx-vibes/ula';
+import { nextBorderRgb, renderNextFrame } from '@zx-vibes/machine';
 import {
   createPreviewBeeperState,
   renderPreviewBeeperChunk,
@@ -372,8 +373,18 @@ function startEmulationClock(onPulse) {
 // display content is written inset by the visible border margins into the 320x240
 // bordered frame (RASTER-GEOMETRY-001); the caller paints the border rows first.
 // ---------------------------------------------------------------------------
-function renderInto(imageData, memory, frame) {
+function renderInto(imageData, machine, frame) {
   const data = imageData.data;
+  if (machine.profile === 'zxnext') {
+    const next = renderNextFrame(machine, { frame });
+    for (let y = 0; y < next.height; y += 1) {
+      const src = y * next.width * 4;
+      const dst = ((y + BORDER_Y) * OUT_WIDTH + BORDER_X) * 4;
+      data.set(next.data.subarray(src, src + next.width * 4), dst);
+    }
+    return;
+  }
+  const memory = machine.memory;
   const phase = flashPhase(frame);
   for (let y = 0; y < FRAME_HEIGHT; y += 1) {
     let cursor = ((y + BORDER_Y) * OUT_WIDTH + BORDER_X) * 4;
@@ -452,7 +463,7 @@ async function boot() {
   // the codecs reject says so here instead of leaving the page on "loading…".
   let booted;
   try {
-    booted = bootPreviewProgram(meta.kind, programBytes, meta.org ?? 0, rom);
+    booted = bootPreviewProgram(meta.kind, programBytes, meta.org ?? 0, rom, meta.profile ?? '48k');
   } catch (err) {
     setStatus('preview: cannot load ' + (meta.label || 'the program'));
     showError(errorText(err));
@@ -645,8 +656,15 @@ async function boot() {
       paintedFrame = frameCounter;
       // Border rows first (the in-canvas raster border), then the display content
       // inset over it — the border is real pixels, not page CSS.
-      fillBorderRows(image.data, borderRows, PALETTE_RGB);
-      renderInto(image, machine.memory, frameCounter);
+      if (machine.profile === 'zxnext') {
+        const nextPalette = Array.from({ length: 8 }, (_, colour) =>
+          nextBorderRgb(machine, colour),
+        );
+        fillBorderRows(image.data, borderRows, nextPalette);
+      } else {
+        fillBorderRows(image.data, borderRows, PALETTE_RGB);
+      }
+      renderInto(image, machine, frameCounter);
       ctx.putImageData(image, 0, 0);
     }
     requestAnimationFrame(render);

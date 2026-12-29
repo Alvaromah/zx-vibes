@@ -2,10 +2,11 @@
 
 The **P1 moat** of `@zx-vibes/toolkit`: the skills, reference docs, recipes,
 examples, and agent playbook that teach a code agent to build, run, **see**, and
-**prove** a ZX Spectrum 48K game. The CLI is the delivery mechanism for a tight
-loop; the durable, most-defensible value is this knowledge — and v2 **sources it
-from the DNA** so it cannot silently rot. This spec **resolves the pending
-ADR-0005** (how to model reference docs + agent skills).
+**prove** a ZX Spectrum 48K or opt-in Next program. The CLI is the delivery
+mechanism for a tight loop; the durable, most-defensible value is this
+knowledge — and v2 **sources it from the DNA** so it cannot silently rot. This
+spec **resolves the pending ADR-0005** (how to model reference docs + agent
+skills).
 
 ## Purpose
 
@@ -15,14 +16,14 @@ ADR-0005** (how to model reference docs + agent skills).
 ## Public Behavior — what the pack contains
 
 - [id: KP-PROD-CONTENT-SKILLS-001] `skills/` — a hub-and-spoke INDEX router pointing at per-skill `SKILL.md` files that decide *when/why* to apply a technique; authored in the native agent-skill format. [provenance: contract]
-- [id: KP-PROD-CONTENT-REF-001] `reference/` — the unchanging *what/how* hardware + domain docs (memory map, screen/attribute decode, ULA timing, the opcode set, file formats, tape loading, Kempston, host-I/O). [provenance: contract]
+- [id: KP-PROD-CONTENT-REF-001] `reference/` — the unchanging *what/how* hardware + domain docs (memory map, screen/attribute decode, ULA timing, the Z80/Z80N opcode sets, file formats, tape loading, Kempston, host-I/O, Next machine/video/audio/DMA and `.nex`). [provenance: contract]
 - [id: KP-PROD-CONTENT-RECIPES-001] `recipes/` — the CI-tested corpus: each recipe is a reusable routine + a demo + a `test.json`, dual-purpose as assertion-engine regression *and* the copy-paste few-shot the skills point at. [provenance: contract]
 - [id: KP-PROD-CONTENT-EXAMPLES-001] `examples/` — the worked tutorial (arkanoid) plus the **pong-by-agent** proof-of-mission artifact (an agent caught a crash because it ran and looked). [provenance: contract]
 - [id: KP-PROD-CONTENT-PLAYBOOK-001] The generated `AGENT_PLAYBOOK` → `AGENTS.md`/`CLAUDE.md` operating manual that encodes the rule *"never report success without running and looking."* [provenance: contract]
 
 ## Sourcing (resolves ADR-0005)
 
-- [id: KP-PROD-SOURCE-REF-001] Hardware/domain reference docs are **generated from `dna/domain/`** (the single source) — not hand-copied — so they cannot drift from the conformance-gated truth. Mapping: `memory-map.md`, `ula-timing.md`, `z80-opcodes.md`, `file-formats.md`, `tape-loading.md`, `peripherals.md`, `host-io-port-fe.md`, `machine-execution.md`; plus the product render/policy specs (`screen-render.md` + `palette.yaml`, `raster-border.md`, `keyboard-input.md`, `beeper-output.md`). [provenance: decision:ADR-0027]
+- [id: KP-PROD-SOURCE-REF-001] Hardware/domain reference docs are **generated from `dna/domain/`** (the single source) — not hand-copied — so they cannot drift from the conformance-gated truth. Mapping: `memory-map.md`, `ula-timing.md`, `z80-opcodes.md`, `z80n-opcodes.md`, `file-formats.md`, `tape-loading.md`, `peripherals.md`, `host-io-port-fe.md`, `machine-execution.md`, `nex-format.md`, `next-machine.md`, `next-video.md`, `next-advanced-video.md`, `next-audio.md`; plus the product render/policy specs (`screen-render.md` + `palette.yaml`, `raster-border.md`, `keyboard-input.md`, `beeper-output.md`). [provenance: decision:ADR-0038]
 - [id: KP-PROD-SOURCE-SKILLS-001] Agent skills + pedagogical content are **authored in `dna/product/`** (the teaching layer) and **cite** the generated reference; they are not domain truth — they are how-to-use-it knowledge. [provenance: decision:ADR-0027]
 - [id: KP-PROD-SOURCE-RECIPES-001] Recipes are gated by the declarative test DSL (`recipes-and-assertions.md`): a recipe whose `test.json` fails is a red build, so the few-shot the skills cite is always green. [provenance: decision:ADR-0027]
 
@@ -33,7 +34,7 @@ ADR-0005** (how to model reference docs + agent skills).
 ## Growth order (ADR-0027 D6)
 
 - [id: KP-PROD-GROW-001] Knowledge grows in this order: (1) **scrolling + collision** systems FIRST — the blockers for real games beyond the paddle/pong class; (2) level/map data; (3) genre skills — maze/chase, flip-screen exploration, isometric; (4) a text-adventure starter. [provenance: decision:ADR-0027]
-- [id: KP-PROD-GROW-002] Scope is **48K-only** (ADR-0027 D1): 128K + AY sound is explicitly OUT for v2 and recorded as a v3 candidate — never an unstated absence (C5). [provenance: decision:ADR-0027]
+- [id: KP-PROD-GROW-002] The v2 core remains 48K-first (ADR-0027 D1); the additive ZX Spectrum Next profile contributes its own generated reference, `next-profile` skill and CI-tested Next recipe (ADR-0038). Non-Next 128K + AY sound stays OUT — never an unstated absence (C5). [provenance: decision:ADR-0038]
 
 ## Rules
 
@@ -59,3 +60,4 @@ ADR-0005** (how to model reference docs + agent skills).
 
 - [id: KP-PROD-AC-TRACE-001] A regenerated knowledge pack MUST have every reference doc generated from a `dna/domain` (or product render) source — no hand-authored hardware claim — and every skill cite the reference it uses; a knowledge-trace check asserts there is no orphan reference claim. [provenance: decision:ADR-0027]
 - [id: KP-PROD-AC-GROW-001] The first knowledge growth MUST be the **scrolling + collision** skills/recipes (D6 step 1), present and test-green, before any genre skill. [provenance: decision:ADR-0027]
+- [id: KP-PROD-AC-NEXT-001] The Next knowledge slice ships generated `reference/next-*.md` + `reference/nex-format.md` + `reference/z80n-opcodes.md`, the `next-profile` skill citing them, and a CI-tested Next recipe (`next-copper-split`), all installed by `zxs setup`; the recipe is validated under the `zxnext` machine profile. [provenance: decision:ADR-0038]

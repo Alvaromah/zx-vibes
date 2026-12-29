@@ -1545,6 +1545,70 @@ behaviors:
     status: uncovered
     notes: "Deferred to the scaffolding regeneration phase (W5): needs the regenerated create-zx-vibes scaffolder + toolchain, which do not exist yet (still legacy). Recorded, not silent debt — see ADR-0013. Enforced at the scaffolding slice cutover."
 
+  # --- Z80N / ZX Spectrum Next ISA (ADR-0033) ---
+  - id: Z80N-EXEC-001
+    area: emulator
+    behavior: "Z80N extended instructions execute under step({cpu:'z80n'}) with spec encodings, flags, T-states, block-transfer repeat/transparency and NextReg port effects; the default cpu profile keeps classic Z80 behaviour"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/cpu/z80n-extended.json, conformance/cpu/run-cpu-exec-fixtures.mjs, conformance/domain/z80n-opcodes-check.mjs]
+    status: covered
+    notes: "ADR-0033. 38 cases in conformance/cpu/z80n-extended.json, run by run-cpu-exec-fixtures.mjs via input.cpu='z80n'; the fixture runner omits the extra argument when no profile is set so the classic Z80 module contract is unchanged. Resolutions pinned in dna/domain/z80n-opcodes.md."
+
+  - id: ASM-Z80N-001
+    area: assembler
+    behavior: "assembler/disassembler accept all 30 Z80N instructions under target z80n (CLI --target z80n), reject them under the default z80 target, and round-trip the Z80N table byte-for-byte"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/assembler/z80n.json, conformance/assembler/run-assembler-api-fixtures.mjs, conformance/assembler/run-roundtrip.mjs, conformance/domain/z80n-opcodes-check.mjs]
+    status: covered
+    notes: "ADR-0033. Encoder table generated from dna/domain/z80n-opcodes.yaml and drift-gated (scripts/gen-opcode-table.mjs); round-trip phase C covers every Z80N row."
+
+  - id: NEXT-MACHINE-CORE-001
+    area: emulator
+    behavior: "NextMachine: direct-boot reset, 2 MiB MMU window/aliasing/reserved pages/optional ROM page 0xFF, NextReg 0x243B/0x253B bus and NEXTREG instructions, turbo-scaled frame clock and interrupt window, interrupts/HALT"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/machine/next-machine.json, conformance/machine/run-next-fixtures.mjs, conformance/domain/z80n-opcodes-check.mjs]
+    status: covered
+    notes: "ADR-0034. 12 cases in conformance/machine/next-machine.json via run-next-fixtures.mjs (dna/domain/next-machine.md)."
+
+  - id: NEX-FORMAT-001
+    area: emulator
+    behavior: ".nex V1.0-V1.2 read/V1.2 write: 512-byte header fields, fixed bank order 5,2,0,1,...,111, optional palette/loading-screen skipping, and loud rejection of bad signature/version/count/flags/border/entry bank/truncation"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/formats/next-nex.json, conformance/formats/run-nex-fixtures.mjs]
+    status: covered
+    notes: "ADR-0034. 14 cases in conformance/formats/next-nex.json via run-nex-fixtures.mjs (dna/domain/nex-format.md)."
+
+  - id: NEXT-VIDEO-001
+    area: emulator
+    behavior: "Next video: palette RAM/8-bit+9-bit protocol/priority, clip windows and indices, standard ULA + ULANext mapping and shadow bank, Layer 2 256x192/320x256/640x256 mapping, toroidal scroll, clip scaling, palette offset, global transparency, priority/mixing compositor, fallback colour, border palette and nexload boot defaults"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/screen/next-video.json, conformance/screen/run-next-video-fixtures.mjs]
+    status: covered
+    notes: "ADR-0035. 36 cases in conformance/screen/next-video.json via run-next-video-fixtures.mjs (dna/domain/next-video.md). M4 adds sprites, tilemap, LoRes, Timex, port 0x123B paging, copper and raster interrupts (NEXT-ADVANCED-VIDEO-001); ULA+ remains deferred."
+
+  - id: NEXT-ADVANCED-VIDEO-001
+    area: emulator
+    behavior: "Next advanced video M4: sprites (NextReg/port upload, 4/8-bit patterns, orientations, scaling, palette offset, transparency, relative composite/unified, clip/over-border, priority, collision), tilemap (40/80 columns, attrs/no attrs, text, 512 tiles, transforms, scroll, clip, palette, bank7 wrap), compositor U/T mix/stencil/six orders/blending/priority colour, LoRes/Radastan, Timex screen1/hi-colour/hi-res/shadow, Layer 2 port 0x123B paging, copper upload/modes/WAIT raster snapshots, line/frame interrupt windows and acceptance"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/screen/next-advanced-video.json, conformance/screen/run-next-advanced-video-fixtures.mjs]
+    status: covered
+    notes: "ADR-0036. 88 cases in conformance/screen/next-advanced-video.json via run-next-advanced-video-fixtures.mjs (dna/domain/next-advanced-video.md). ULA+ and raster-accurate mid-line copper/CPU state recording remain deferred."
+
+  - id: NEXT-AUDIO-DMA-001
+    area: emulator
+    behavior: "Next audio/DMA M5: AY/YM/TurboSound 3-chip PSG (registers, YM/AY volume tables, noise LFSR, envelopes, stereo ABC/ACB, per-chip mono, pan, hold reset), 4 DACs and Soundrive/Profi/Covox/Pentagon/GS/SpecDrum port decode + NextReg mirrors, EAR/MIC/DAC/AY/Pi mixer, zxnDMA/Zilog DMA register protocol, memory/IO transfers, Zilog length+1, burst prescaler scheduling and auto restart, read masks/status and deterministic stereo PCM capture"
+    tier: fidelity
+    provenance: next-spec
+    fixtures: [conformance/audio/next-audio-dma.json, conformance/audio/run-next-audio-fixtures.mjs]
+    status: covered
+    notes: "ADR-0037. 44 cases in conformance/audio/next-audio-dma.json via run-next-audio-fixtures.mjs (dna/domain/next-audio.md). PCM/WAV policy is decision:ADR-0037; preview audio remains beeper-only (documented limit)."
+
   # --- incidental example (must be present and marked, never tested) ---
   - id: INC-LOG-001
     area: toolkit

@@ -96,9 +96,10 @@
         "status": 0,
         "stdoutContains": [
           "Usage: zxasm disasm [options] <bin>",
-          "bin           raw binary file",
-          "--org <addr>  origin address (default: \"0x8000\")",
-          "--count <n>   instruction count"
+          "bin                raw binary file",
+          "--org <addr>       origin address (default: \"0x8000\")",
+          "--count <n>        instruction count",
+          "--target <target>  instruction set: z80 or z80n (default: \"z80\")"
         ],
         "stderrExact": ""
       },

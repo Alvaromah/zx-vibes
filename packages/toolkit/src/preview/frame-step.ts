@@ -42,11 +42,17 @@ export function createPreviewMachine(
  * games mid-erase and their sprites dissolve.
  */
 export function stepFrame(m: Machine, trap: InstructionTrap | null = null): void {
-  const budget = FRAME_T_STATES - m.clock;
+  const frameTStates = m.frameTStates ?? FRAME_T_STATES;
+  const profile = m as unknown as { isInterruptActive?: (t: number) => boolean };
+  const budget = frameTStates - m.clock;
   let elapsed = 0;
   let intTaken = false;
   while (elapsed < budget) {
-    if (!intTaken && Boolean(m.registers.iff1) && m.eiDelay === 0 && interruptActive(m.clock)) {
+    const signalActive = typeof profile.isInterruptActive === 'function'
+      ? profile.isInterruptActive(m.clock)
+      : interruptActive(m.clock);
+    if (!signalActive) intTaken = false;
+    if (!intTaken && Boolean(m.registers.iff1) && m.eiDelay === 0 && signalActive) {
       const before = m.tStatesTotal;
       const accepted = acceptInterrupt({
         registers: m.registers,
@@ -58,8 +64,10 @@ export function stepFrame(m: Machine, trap: InstructionTrap | null = null): void
       m.registers = accepted.registers;
       m.halted = false;
       m.eiDelay = 0;
-      m.clock = (m.clock + accepted.tStates) % FRAME_T_STATES;
+      m.clock = (m.clock + accepted.tStates) % frameTStates;
       m.tStatesTotal += accepted.tStates;
+      const advance = m as unknown as { advanceVideo?: (tStates: number) => void };
+      if (typeof advance.advanceVideo === 'function') advance.advanceVideo(accepted.tStates);
       elapsed += m.tStatesTotal - before;
       intTaken = true;
       continue;

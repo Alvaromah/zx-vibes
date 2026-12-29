@@ -85,9 +85,11 @@ export function newHangStats(): HangStats {
 function fingerprint(machine: Machine, io?: IoProgress): number {
   const mem = machine.memory;
   let sum = 0x811c9dc5;
-  // Stride the 49152-byte RAM so the per-frame cost stays small but any localized
-  // change is still very likely to perturb the sum.
-  for (let addr = RAM_BASE; addr < 0x10000; addr += 7) {
+  // Stride the RAM so the per-frame cost stays small but any localized change is
+  // still very likely to perturb the sum. On the Next the 64K window may map RAM
+  // below 0x4000 too (MMU), so the whole window is folded.
+  const start = machine.profile === 'zxnext' ? 0 : RAM_BASE;
+  for (let addr = start; addr < 0x10000; addr += 7) {
     sum ^= mem[addr]!;
     sum = Math.imul(sum, 0x01000193);
   }
@@ -161,7 +163,8 @@ export function updateHangStats(
   // ROM residence: the frame ended in ROM AND (when observed) never executed a RAM
   // instruction — see HangFrameObservation.sawRamPc. A resident frame that accepted the
   // frame interrupt is the ROM idling on its keyboard loop: progress, not a hang.
-  const romResident = pc < RAM_BASE && obs.sawRamPc !== true;
+  // The Next direct-boot profile has no 48K ROM: low addresses are MMU-mapped RAM.
+  const romResident = machine.profile !== 'zxnext' && pc < RAM_BASE && obs.sawRamPc !== true;
   const romIdle = romResident && obs.interruptAccepted === true;
   if (!obs.haltResumed && !romIdle && stats.started && fp === stats.fingerprint) {
     stats.staticFrames += 1;
@@ -235,7 +238,7 @@ export function definiteHang(
       likelyCause: 'The CPU halted with interrupts disabled; no interrupt can ever resume it',
     };
   }
-  if (org >= RAM_BASE && pc === ROM_ERROR_VECTOR && fromProgram) {
+  if (machine.profile !== 'zxnext' && org >= RAM_BASE && pc === ROM_ERROR_VECTOR && fromProgram) {
     return {
       kind: 'rom-error',
       pc,
@@ -257,11 +260,12 @@ export function probableHang(machine: Machine, org: number, stats: HangStats): H
   // SP inside the ROM / low memory. SP = 0x0000 is not that: it is the empty stack of
   // the common `ld sp,0` set-up, whose first push lands at 0xFFFF/0xFFFE.
   const spInLowMemory = sp < RAM_BASE && sp !== 0;
+  const has48kRom = machine.profile !== 'zxnext';
 
   // The program reset the machine and never ran again. Once the ROM's RAM test has
   // wiped it, the 48K sits idle in BASIC (which on its own is not a hang,
   // ERR-PROD-HANG-IDLE-001), so this is the only trace of the crash.
-  if (org >= RAM_BASE && stats.sinceReset === 'reset') {
+  if (has48kRom && org >= RAM_BASE && stats.sinceReset === 'reset') {
     return {
       kind: 'pc-in-rom',
       pc,
@@ -275,7 +279,7 @@ export function probableHang(machine: Machine, org: number, stats: HangStats): H
   }
 
   // Execution left the program and is stuck in ROM (only meaningful for a RAM program).
-  if (org >= RAM_BASE && stats.romFrames >= STATIC_FRAMES) {
+  if (has48kRom && org >= RAM_BASE && stats.romFrames >= STATIC_FRAMES) {
     return {
       kind: 'pc-in-rom',
       pc,
@@ -290,7 +294,7 @@ export function probableHang(machine: Machine, org: number, stats: HangStats): H
 
   // Frozen with no progress: a tight loop, with the stack intact vs corrupt distinguished.
   if (stats.staticFrames >= STATIC_FRAMES) {
-    if (org >= RAM_BASE && spInLowMemory) {
+    if (has48kRom && org >= RAM_BASE && spInLowMemory) {
       return {
         kind: 'sp-corrupt',
         pc,
@@ -313,7 +317,7 @@ export function probableHang(machine: Machine, org: number, stats: HangStats): H
   }
 
   // Stack corrupt but still making some change elsewhere — flag it on its own.
-  if (org >= RAM_BASE && spInLowMemory) {
+  if (has48kRom && org >= RAM_BASE && spInLowMemory) {
     return {
       kind: 'sp-corrupt',
       pc,

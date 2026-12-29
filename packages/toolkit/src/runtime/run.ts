@@ -19,19 +19,25 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Command } from 'commander';
-import type { Machine } from '@zx-vibes/machine';
+import {
+  beginAudioCapture,
+  endAudioCapture,
+  renderNextAudioCapturePcm,
+  type Machine,
+  type NextMachine,
+} from '@zx-vibes/machine';
 import { FRAME_T_STATES } from '@zx-vibes/ula';
-import { resolveConfig } from '../config/config.js';
+import { parseMachineFlag, resolveConfig } from '../config/config.js';
 import { ExitCode, envError, userError } from '../output/envelope.js';
 import type { CommandContext } from '../registry.js';
 import { buildProject } from '../build/build.js';
 import { captureScreenshot } from '../observe/screenshot.js';
 import { loadBytesMachine, programLoadOrigin, RAM_BASE } from './session.js';
 import { loadMachineFromSource, selectedFileSource } from './machine-source.js';
-import { renderBeeperWav } from './wav.js';
+import { DEFAULT_SAMPLE_RATE, encodeStereoWav, renderBeeperWav } from './wav.js';
 import { loadDebugStore, loadSession, saveSession } from '../state/persist.js';
 import { parseAddress, parseRange, type AddressRange } from '../util/address.js';
-import { HostIo } from './io-device.js';
+import { HostIo, defaultBorderFor } from './io-device.js';
 import { runFrameObserved, type StepObservation } from './run-loop.js';
 import { decodeWriteSet, newWriteSet, stepWroteWatched } from './write-targets.js';
 import {
@@ -92,7 +98,7 @@ export interface RunAudio {
 
 /** How the run's machine was sourced (CLI-PROD-OUT-RUN-001 `boot`). */
 export interface RunBoot {
-  source: 'bin' | 'z80' | 'tap' | 'build' | 'state';
+  source: 'bin' | 'nex' | 'z80' | 'tap' | 'build' | 'state';
   /**
    * The program's load origin, for a source that has one (`build`, `bin`, `tap`;
    * cli.md CLI-PROD-CONV-BOOT-001). A snapshot or a resumed session has no known
@@ -129,7 +135,7 @@ export interface WorstFrameBudget {
 
 /** Per-run frame-deadline telemetry (RT-PROD-RUN-FRAME-BUDGET-001). */
 export interface RunFrameBudget {
-  /** Canonical 48K video-frame length. */
+  /** Video-frame length in CPU T-states for the machine profile (48K: 69888; Next scales with turbo). */
   frameTStates: number;
   /** Completed frame boundaries after a HALT-resumed interrupt established cadence. */
   measuredFrames: number;
@@ -293,8 +299,10 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
     throw envError(READ_WATCH_UNAVAILABLE, 'run');
   }
 
-  const io = params.io ?? new HostIo(params.border);
+  const io = params.io ?? new HostIo(params.border ?? defaultBorderFor(machine));
   machine.io = io;
+  const nextProfile = machine.profile === 'zxnext';
+  const programRamBase = nextProfile ? 0 : RAM_BASE;
 
   const keys = parseKeySchedule(params.keys, params.inputStage);
   const joy = parseJoySchedule(params.joy, params.inputStage);
@@ -369,11 +377,11 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
     const interrupted = afterInterrupt;
     afterInterrupt = false;
     if (detectHangs) {
-      noteInstructionPc(stats, pc, currentFrame);
+      if (!nextProfile) noteInstructionPc(stats, pc, currentFrame);
       // An accepted interrupt is not the program's transfer into ROM (its ISR returns).
-      const fromRam = !interrupted && prevPc >= RAM_BASE;
-      if (fromRam && pc < RAM_BASE) programInRom = !isReturnOpcode(prevOp, prevNext);
-      else if (pc >= RAM_BASE) programInRom = false;
+      const fromRam = !interrupted && prevPc >= programRamBase;
+      if (!nextProfile && fromRam && pc < RAM_BASE) programInRom = !isReturnOpcode(prevOp, prevNext);
+      else if (pc >= programRamBase) programInRom = false;
       const v = definiteHang(m, org, fromRam || programInRom);
       if (v) {
         verdict = v;
@@ -383,7 +391,7 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
         return true;
       }
     }
-    if (pc >= RAM_BASE) frameSawRamPc = true;
+    if (pc >= programRamBase) frameSawRamPc = true;
     if (untilPc !== undefined && pc === untilPc) {
       status = 'breakpoint';
       reason = 'until-pc';
@@ -429,7 +437,7 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
   // `run --state --until-break` would stop again at once, with zero T-states run.
   const entryPc = machine.registers.pc & 0xffff;
   // A run entering at the reset vector is the ROM's own power-on boot, not a program.
-  if (detectHangs) noteBootEntry(stats, entryPc);
+  if (detectHangs && !nextProfile) noteBootEntry(stats, entryPc);
   if (params.resume === true) {
     // No entry check: the first instruction executes before any stop condition.
   } else if (untilPc !== undefined && entryPc === untilPc) {
@@ -561,7 +569,9 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
   }
 
   const tstatesRun = machine.tStatesTotal - startTotal;
-  const seconds = tstatesRun / CPU_CLOCK_HZ;
+  const clockProfile = machine as unknown as { cpuClockHz?: () => number };
+  const clockHz = typeof clockProfile.cpuClockHz === 'function' ? clockProfile.cpuClockHz() : CPU_CLOCK_HZ;
+  const seconds = tstatesRun / clockHz;
   const toneHz = io.beeperEdges >= 2 && seconds > 0 ? Math.round(io.beeperEdges / (2 * seconds)) : 0;
 
   const exit: RunExit = { reason, pc: stopPc };
@@ -577,7 +587,7 @@ export function runProgram(machine: Machine, org: number, params: RunParams = {}
   const haltSynced =
     detectHangs && status !== 'hang' && framesRun > 0 && haltedInterruptFrames * 2 > framesRun;
   const frameBudget: RunFrameBudget = {
-    frameTStates: FRAME_T_STATES,
+    frameTStates: machine.frameTStates ?? FRAME_T_STATES,
     measuredFrames,
     interruptFrames,
     overrunFrames,
@@ -692,10 +702,12 @@ export function buildRunEnvelope(result: RunResult, boot: RunBoot): RunEnvelope 
 
 interface RunCliOptions {
   bin?: string;
+  nex?: string;
   sna?: string;
   z80?: string;
   tap?: string;
   org?: string;
+  machine?: string;
   frames?: string;
   untilPc?: string;
   untilBreak?: boolean;
@@ -724,7 +736,10 @@ function resolveRunMachine(
   options: RunCliOptions,
   cwd: string,
 ): { machine: Machine; org: number; boot: RunBoot; border?: number } {
-  const resolved = resolveConfig({ cwd, flags: { org: options.org } });
+  const resolved = resolveConfig({
+    cwd,
+    flags: { org: options.org, machine: parseMachineFlag(options.machine) },
+  });
   const org = parseAddress(resolved.org, 'run');
 
   // Opt-in persistent session (`--state`): resume the saved machine instead of a
@@ -747,14 +762,24 @@ function resolveRunMachine(
   // ONE shared loader (CLI-PROD-CONV-SOURCE-001), so `run`, observe, and MCP agree on the
   // source contract. The hang heuristics use the loader's `ramFloor` (the `--bin` origin, or
   // `RAM_BASE` for a snapshot/tape that lives across RAM); `--sna` fails loud (W4-GAP-03).
-  if (selectedFileSource({ bin: options.bin, z80: options.z80, tap: options.tap, sna: options.sna }) !== undefined) {
+  if (
+    selectedFileSource({
+      bin: options.bin,
+      nex: options.nex,
+      z80: options.z80,
+      tap: options.tap,
+      sna: options.sna,
+    }) !== undefined
+  ) {
     const loaded = loadMachineFromSource({
       cwd,
       stage: 'run',
       bin: options.bin,
+      nex: options.nex,
       z80: options.z80,
       tap: options.tap,
       sna: options.sna,
+      machine: resolved.machine,
       org: options.org,
     });
     return { machine: loaded.machine, org: loaded.ramFloor, boot: loaded.boot, border: loaded.border };
@@ -763,7 +788,11 @@ function resolveRunMachine(
   // No explicit source: build the configured entry fresh, then load it where it was
   // assembled to run — its ORG, else the configured `org` (CLI-PROD-CONV-ORIGIN-001; the
   // verify pipeline's path, and the address every observe command uses).
-  const { envelope: build, program } = buildProject({ cwd, outDir: resolved.outDir });
+  const { envelope: build, program } = buildProject({
+    cwd,
+    outDir: resolved.outDir,
+    machine: resolved.machine,
+  });
   if (!build.ok) {
     throw userError(
       `Cannot run: build failed with ${build.errorCount} error(s) in ${build.entry} (run \`zxs build\` for details)`,
@@ -773,7 +802,7 @@ function resolveRunMachine(
   if (!program) throw userError('Cannot run: the build produced no binary', 'run');
   const loadOrigin = programLoadOrigin(program.origin, org);
   return {
-    machine: loadBytesMachine(program.bytes, loadOrigin),
+    machine: loadBytesMachine(program.bytes, loadOrigin, resolved.machine),
     org: loadOrigin,
     boot: { source: 'build', org: loadOrigin, entry: build.entry },
   };
@@ -801,6 +830,8 @@ export function runCommand(context: CommandContext): RunEnvelope {
 
   const cwd = process.cwd();
   const { machine, org, boot, border } = resolveRunMachine(options, cwd);
+  const nextAudioCapture = options.wav !== undefined && machine.profile === 'zxnext';
+  if (nextAudioCapture) beginAudioCapture(machine as unknown as NextMachine);
 
   // The persistent break/watch store feeds the ONE watchpoint model when the caller
   // opts in via `--until-break`/`--until-watch` (RT-PROD-RUN-002, CLI-PROD-EDGE-001
@@ -856,8 +887,16 @@ export function runCommand(context: CommandContext): RunEnvelope {
     );
   }
   if (options.wav !== undefined) {
-    const startT = result.machine.tStatesTotal - result.tstatesRun;
-    const wav = renderBeeperWav(result.io.edges, startT, result.tstatesRun);
+    let wav: Buffer;
+    if (result.machine.profile === 'zxnext') {
+      const next = result.machine as unknown as NextMachine;
+      const pcm = renderNextAudioCapturePcm(next, DEFAULT_SAMPLE_RATE);
+      endAudioCapture(next);
+      wav = encodeStereoWav(pcm, DEFAULT_SAMPLE_RATE);
+    } else {
+      const startT = result.machine.tStatesTotal - result.tstatesRun;
+      wav = renderBeeperWav(result.io.edges, startT, result.tstatesRun);
+    }
     const out = resolve(cwd, options.wav);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, wav);
@@ -902,9 +941,11 @@ export function configureRunCommand(command: Command): void {
   command
     .description('Run the emulator for a frame budget (fresh by default)')
     .option('--bin <file>', 'load a raw binary at --org and run it')
+    .option('--nex <file>', 'boot from a ZX Spectrum Next .nex program (requires --machine zxnext)')
     .option('--sna <file>', 'load a .sna snapshot (unsupported: no core codec, W4-GAP-03 — fails loud)')
     .option('--z80 <file>', 'boot from a .z80 snapshot (v1/v2/v3)')
     .option('--tap <file>', 'boot from a .tap tape (instant-loads its CODE block)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option(
       '--org <addr>',
       'load origin for --bin, or for a built entry with no ORG (default 0x8000; an ORG wins)',

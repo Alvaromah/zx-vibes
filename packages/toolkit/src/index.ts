@@ -133,6 +133,7 @@ export {
   framePixelRgb,
   renderIndexFrame,
   renderRgbaImage,
+  renderMachineScreen,
   diffPixelCount,
   romFontGlyphs,
   ocrScreenRows,

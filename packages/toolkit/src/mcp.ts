@@ -32,6 +32,7 @@ import type { Machine } from '@zx-vibes/machine';
 
 import { CliError, envError, userError } from './output/envelope.js';
 import { runBuild } from './build/build.js';
+import { assemblerTargetFor, parseMachineFlag, resolveConfig } from './config/config.js';
 import {
   buildRunEnvelope,
   runProgram,
@@ -40,7 +41,7 @@ import {
 } from './runtime/run.js';
 import { bootFreshMachine, RAM_BASE } from './runtime/session.js';
 import { loadMachineFromSource, selectedFileSource } from './runtime/machine-source.js';
-import { HostIo, DEFAULT_BORDER } from './runtime/io-device.js';
+import { HostIo, defaultBorderFor } from './runtime/io-device.js';
 import { parseKeySchedule, DEFAULT_HOLD } from './runtime/schedule.js';
 import { parseAddress, parseRange } from './util/address.js';
 import { readRegisters } from './observe/registers.js';
@@ -48,7 +49,7 @@ import {
   nonBlankCellsImage,
   ocrScreenRows,
   readScreenImage,
-  renderRgbaImage,
+  renderMachineScreen,
 } from './observe/screen.js';
 import { attrInkRows } from './observe/screen-command.js';
 import { encodePng, scaleRgba } from './observe/screenshot.js';
@@ -106,7 +107,7 @@ export class McpSession {
   constructor(cwd: string) {
     this.cwd = resolve(cwd);
     this.machine = bootFreshMachine();
-    this.border = DEFAULT_BORDER;
+    this.border = defaultBorderFor(this.machine);
   }
 
   /** The shared, CLI-interoperable break/watch store (`.zxs/debug.json`). */
@@ -188,11 +189,12 @@ function stepMachine(machine: Machine, steps: number, over: boolean): { from: nu
   if (!machine.io) machine.io = new HostIo();
   const from = machine.registers.pc & 0xffff;
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
   const instructions: StepEntry[] = [];
   for (let i = 0; i < steps; i += 1) {
     const pcBefore = machine.registers.pc & 0xffff;
     const spBefore = machine.registers.sp & 0xffff;
-    const line = disassembleOne(read, pcBefore);
+    const line = disassembleOne(read, pcBefore, { target });
     const op = read(pcBefore);
     machine.stepInstruction();
     instructions.push({ addr: pcBefore, bytes: line.bytes, text: line.text });
@@ -216,7 +218,8 @@ function disasmEntries(machine: Machine, symbols: SymbolDef[], addr: number, cou
   const labelAt = new Map<number, string>();
   for (const sym of symbols) if (!labelAt.has(sym.value & 0xffff)) labelAt.set(sym.value & 0xffff, sym.name);
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
-  return disassemble(read, addr, count).map((line) => {
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
+  return disassemble(read, addr, count, { target }).map((line) => {
     const label = labelAt.get(line.addr & 0xffff);
     return label !== undefined
       ? { addr: line.addr, bytes: line.bytes, text: line.text, label }
@@ -258,12 +261,13 @@ function traceSession(session: McpSession, frames: number): Record<string, unkno
   session.machine = result.machine;
   session.border = result.io.borderColor();
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
   const top = [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
     .slice(0, TRACE_TOP)
-    .map(([addr, count]) => ({ addr, count, text: disassembleOne(read, addr).text }));
+    .map(([addr, count]) => ({ addr, count, text: disassembleOne(read, addr, { target }).text }));
   const last = recentAddresses(lastRing, lastCursor).map((addr) => {
-    const line = disassembleOne(read, addr);
+    const line = disassembleOne(read, addr, { target });
     return { addr, bytes: line.bytes, text: line.text };
   });
   return { ok: true, stage: 'trace', framesRun: result.framesRun, instructionsTraced: total, top, last };
@@ -296,13 +300,22 @@ function toolBuild(session: McpSession, args: ToolArgs): CallToolResult {
     entry,
     outDir,
     assembler: args.assembler as string | undefined,
+    machine: args.machine as string | undefined,
   });
 
   let symbolsLoaded = 0;
   if (build.ok) {
     // Load SLD symbols for the debugger tools (MCP-PROD-TOOL-BUILD-001): re-assemble
     // the resolved entry in-memory for its symbol table + source map.
-    const asm = assembleFile(build.entry, { cwd, sandbox: true });
+    const profile = resolveConfig({
+      cwd,
+      flags: { machine: parseMachineFlag(args.machine) },
+    }).machine;
+    const asm = assembleFile(build.entry, {
+      cwd,
+      sandbox: true,
+      target: assemblerTargetFor(profile),
+    });
     if (asm.ok) {
       session.symbols = asm.symbols;
       session.sourceMap = asm.sourceMap;
@@ -329,26 +342,33 @@ function toolBuild(session: McpSession, args: ToolArgs): CallToolResult {
 function toolRun(session: McpSession, args: ToolArgs): CallToolResult {
   const cwd = session.cwd;
   const bin = args.bin as string | undefined;
+  const nex = args.nex as string | undefined;
   const z80 = args.z80 as string | undefined;
   const tap = args.tap as string | undefined;
   const sna = args.sna as string | undefined;
+  const profile = resolveConfig({
+    cwd,
+    flags: { machine: parseMachineFlag(args.machine) },
+  }).machine;
 
   let boot: RunBoot;
   let hangOrg: number;
   let resume = false;
-  if (selectedFileSource({ bin, z80, tap, sna }) !== undefined) {
+  if (selectedFileSource({ bin, nex, z80, tap, sna }) !== undefined) {
     // Loading a program boots clean first (MCP-PROD-TOOL-RUN-001). Sandbox the given
     // project-relative path, then load through the ONE shared source loader — `z80`/`tap`
     // are wired; `sna` fails loud with the honest missing-codec verdict (W4-GAP-03), never
     // "not implemented" (ERR-PROD-NOSILENT-001).
-    for (const file of [bin, z80, tap, sna]) if (file !== undefined) sandbox(cwd, file, 'run');
+    for (const file of [bin, nex, z80, tap, sna]) if (file !== undefined) sandbox(cwd, file, 'run');
     const loaded = loadMachineFromSource({
       cwd,
       stage: 'run',
       bin,
+      nex,
       z80,
       tap,
       sna,
+      machine: profile,
       org: args.org as string | undefined,
     });
     session.machine = loaded.machine;
@@ -356,8 +376,8 @@ function toolRun(session: McpSession, args: ToolArgs): CallToolResult {
     hangOrg = loaded.ramFloor;
     boot = loaded.boot;
   } else if (args.fresh === true) {
-    session.machine = bootFreshMachine();
-    session.border = DEFAULT_BORDER;
+    session.machine = bootFreshMachine(profile);
+    session.border = defaultBorderFor(session.machine);
     hangOrg = RAM_BASE;
     boot = { source: 'state' };
   } else {
@@ -406,7 +426,9 @@ function toolScreen(session: McpSession, args: ToolArgs): CallToolResult {
   const scale = (args.scale as number | undefined) ?? 2;
   const image = readScreenImage(session.machine);
   // The second argument is the FLASH frame counter (not the border): frame 0, as `screen`.
-  const png = encodePng(scaleRgba(renderRgbaImage(image, 0), scale)).toString('base64');
+  const png = encodePng(
+    scaleRgba(renderMachineScreen(session.machine, 0), scale),
+  ).toString('base64');
   const grid = {
     rows: ocrScreenRows(image),
     nonBlankCells: nonBlankCellsImage(image),
@@ -623,9 +645,18 @@ function toolState(session: McpSession, args: ToolArgs): CallToolResult {
       // gets the PROGRAM back, not blank RAM. `blank:true` keeps the bare boot.
       session.machine =
         args.blank === true
-          ? bootFreshMachine()
-          : resolveObserveMachine({ cwd, stage: 'state' }).machine;
-      session.border = DEFAULT_BORDER;
+          ? bootFreshMachine(
+              resolveConfig({
+                cwd,
+                flags: { machine: parseMachineFlag(args.machine) },
+              }).machine,
+            )
+          : resolveObserveMachine({
+              cwd,
+              machine: args.machine as string | undefined,
+              stage: 'state',
+            }).machine;
+      session.border = defaultBorderFor(session.machine);
       return jsonResult({
         ok: true,
         stage: 'state',
@@ -636,6 +667,9 @@ function toolState(session: McpSession, args: ToolArgs): CallToolResult {
     case 'export-z80': {
       if (file === undefined) throw userError('zx_state export-z80 requires "file"', 'state');
       sandbox(cwd, file, 'state');
+      if (session.machine.profile === 'zxnext') {
+        throw userError('zx_state export-z80: a zxnext session cannot be exported as a 48K .z80 snapshot', 'state');
+      }
       const bytes = exportZ80Bytes(session.machine, session.border);
       const out = resolve(cwd, file);
       mkdirSync(dirname(out), { recursive: true });
@@ -674,6 +708,7 @@ export function buildCatalog(session: McpSession): McpTool[] {
         entry: z.string().optional(),
         outDir: z.string().optional(),
         assembler: z.string().optional(),
+        machine: z.string().optional(),
       },
       handler: (args) => guard(() => toolBuild(session, args)),
     },
@@ -686,6 +721,8 @@ export function buildCatalog(session: McpSession): McpTool[] {
         'it), so to run the program zx_build assembled, call zx_state with action "reset" first.',
       inputSchema: {
         bin: z.string().optional(),
+        nex: z.string().optional(),
+        machine: z.string().optional(),
         org: z.string().optional(),
         pc: z.string().optional(),
         sna: z.string().optional(),
@@ -765,6 +802,7 @@ export function buildCatalog(session: McpSession): McpTool[] {
         action: z.enum(['save', 'load', 'reset', 'export-z80']),
         file: z.string().optional(),
         blank: z.boolean().optional(),
+        machine: z.string().optional(),
       },
       handler: (args) => guard(() => toolState(session, args)),
     },

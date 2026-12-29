@@ -17,15 +17,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import type { AssembleResult } from '@zx-vibes/asm';
-import { serializeTap, writeZ80, type Machine } from '@zx-vibes/machine';
+import { serializeTap, writeNex, writeZ80, type Machine } from '@zx-vibes/machine';
+import type { MachineProfile } from '../config/config.js';
 import { readScreenImage } from '../observe/screen.js';
 import { DEFAULT_BORDER } from '../runtime/io-device.js';
 import { loadBytesMachine } from '../runtime/session.js';
 
-/** The loadable artifact kinds `build` can emit (CLI-PROD-BUILD-003). */
-export type FormatKind = 'tap' | 'scr' | 'z80';
+/** The loadable artifact kinds `build` can emit (CLI-PROD-BUILD-003 + Next .nex). */
+export type FormatKind = 'nex' | 'tap' | 'scr' | 'z80';
 
-export const FORMAT_KINDS: readonly FormatKind[] = ['tap', 'scr', 'z80'];
+export const FORMAT_KINDS: readonly FormatKind[] = ['nex', 'tap', 'scr', 'z80'];
 
 /**
  * Requested loadable outputs. Each flag is either absent, `true` (emit beside the
@@ -33,6 +34,7 @@ export const FORMAT_KINDS: readonly FormatKind[] = ['tap', 'scr', 'z80'];
  * `--tap [path]` / `--scr [path]` / `--z80 [path]` CLI flag shape.
  */
 export interface FormatRequest {
+  nex?: string | boolean | undefined;
   tap?: string | boolean | undefined;
   scr?: string | boolean | undefined;
   z80?: string | boolean | undefined;
@@ -64,6 +66,8 @@ export interface FormatsContext {
    * configured `org` for a source without ORG. Defaults to `result.origin` when absent.
    */
   loadOrigin?: number | undefined;
+  /** The resolved machine profile (formats are profile-scoped; ADR-0034). */
+  machine?: MachineProfile | undefined;
 }
 
 /**
@@ -174,6 +178,42 @@ export function z80SnapshotBytes(machine: Machine, border: number = DEFAULT_BORD
   return writeZ80({ registers: machine.registers, memory: machine.memory, border });
 }
 
+/**
+ * A `.nex` V1.2 image containing the assembled program (ADR-0034). The program's
+ * address range maps to the 16K banks the NEX loader maps by default: 0x4000-0x7FFF
+ * -> bank 5, 0x8000-0xBFFF -> bank 2, 0xC000-0xFFFF -> bank 0 (entry bank 0).
+ */
+export function nexImageBytes(origin: number, bytes: Uint8Array): Uint8Array {
+  if (origin < 0x4000 || origin + bytes.length > 0x10000) {
+    throw new Error(
+      `Cannot emit .nex: ${bytes.length} bytes at 0x${origin.toString(16).toUpperCase()} ` +
+        'must fit the 0x4000-0xFFFF address space',
+    );
+  }
+  const banks = new Map<number, Uint8Array>();
+  const bankFor = (address: number): { bank: number; offset: number } => {
+    if (address < 0x8000) return { bank: 5, offset: address - 0x4000 };
+    if (address < 0xc000) return { bank: 2, offset: address - 0x8000 };
+    return { bank: 0, offset: address - 0xc000 };
+  };
+  for (let i = 0; i < bytes.length; i += 1) {
+    const { bank, offset } = bankFor(origin + i);
+    let page = banks.get(bank);
+    if (!page) {
+      page = new Uint8Array(0x4000);
+      banks.set(bank, page);
+    }
+    page[offset] = bytes[i]!;
+  }
+  return writeNex({
+    banks: [...banks.entries()].map(([bank, data]) => ({ bank, data })),
+    pc: origin,
+    sp: 0xff00,
+    border: DEFAULT_BORDER,
+    entryBank: 0,
+  });
+}
+
 /** Default `.tap`/`.scr`/`.z80` name (≤10 char tape name) derived from the entry stem. */
 function tapeName(entry: string): string {
   const stem = basename(entry, extname(entry));
@@ -216,13 +256,18 @@ export const realFormatsEmitter: FormatsEmitter = {
     // Only build the machine when a machine-backed format (.scr/.z80) is requested.
     const needsMachine = wanted.includes('scr') || wanted.includes('z80');
     const loadOrigin = context.loadOrigin ?? context.result.origin;
-    const machine = needsMachine ? loadBytesMachine(context.result.bytes, loadOrigin) : undefined;
+    const machine = needsMachine
+      ? loadBytesMachine(context.result.bytes, loadOrigin, context.machine ?? '48k')
+      : undefined;
     const name = tapeName(context.entry);
 
     const artifacts: FormatArtifact[] = [];
     for (const kind of wanted) {
       let bytes: Uint8Array;
       switch (kind) {
+        case 'nex':
+          bytes = nexImageBytes(loadOrigin, context.result.bytes);
+          break;
         case 'tap':
           bytes = tapImageBytes({
             bytes: context.result.bytes,

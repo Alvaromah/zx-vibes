@@ -20,9 +20,14 @@ export const DEFAULT_ORG = '0x8000';
 export const DEFAULT_ASSEMBLER = 'builtin';
 export const DEFAULT_OUT_DIR = 'build';
 export const DEFAULT_TESTS_DIR = 'tests';
+/** Default machine profile: the existing 48K ZX Spectrum (ADR-0033/ADR-0034). */
+export const DEFAULT_MACHINE: MachineProfile = '48k';
 
 /** The resolved assembler backend (config-schema.md CFG-PROD-FIELD-ASM-001). */
 export type Assembler = 'builtin' | 'sjasmplus';
+
+/** Machine profile: 48K ZX Spectrum (default) or ZX Spectrum Next. */
+export type MachineProfile = '48k' | 'zxnext';
 
 /**
  * The on-disk `zx.config.json` shape. Every field is optional (CFG-PROD-FILE-004);
@@ -34,6 +39,7 @@ export interface ZxProjectConfig {
   assembler?: string;
   outDir?: string;
   tests?: string;
+  machine?: string;
   name?: string;
   template?: string;
   toolkit?: string;
@@ -47,6 +53,7 @@ export interface ResolvedConfig {
   outDir: string;
   /** The declarative-test suite directory `verify` runs (CFG-PROD-FIELD-TESTS-001). */
   tests: string;
+  machine: MachineProfile;
   name: string | undefined;
   template: string | undefined;
   toolkit: string | undefined;
@@ -58,6 +65,7 @@ export interface ConfigFlags {
   org?: string | undefined;
   assembler?: string | undefined;
   outDir?: string | undefined;
+  machine?: string | undefined;
 }
 
 export interface ResolveOptions {
@@ -110,13 +118,21 @@ export function loadProjectConfig(cwd: string = process.cwd()): ZxProjectConfig 
 }
 
 /** The config fields the toolkit resolves and therefore requires to be strings. */
-const STRING_FIELDS = ['entry', 'org', 'assembler', 'outDir', 'tests'] as const;
+const STRING_FIELDS = ['entry', 'org', 'assembler', 'outDir', 'tests', 'machine'] as const;
 
 /**
  * Normalize the assembler backend (CFG-PROD-RESOLVE-002): case-insensitive;
  * empty/absent → `builtin`; legacy `spectral` → `builtin` (ADR-0027 alias);
  * `sjasmplus` allowed; anything else is a USER_ERROR (CFG-PROD-ERR-001).
  */
+export function normalizeMachine(value: string | undefined): MachineProfile {
+  const name = (value ?? '').trim().toLowerCase();
+  if (name === '') return DEFAULT_MACHINE;
+  if (name === '48k') return '48k';
+  if (name === 'zxnext' || name === 'next') return 'zxnext';
+  throw userError(`Unknown machine profile: ${value} (expected 48k or zxnext)`);
+}
+
 export function normalizeAssembler(value: string | undefined): Assembler {
   const name = (value ?? '').trim().toLowerCase();
   if (name === '') return DEFAULT_ASSEMBLER;
@@ -140,6 +156,9 @@ export function resolveConfig(options: ResolveOptions = {}): ResolvedConfig {
   const assembler = normalizeAssembler(
     firstDefined(flags.assembler, env.ZXS_ASSEMBLER, config.assembler),
   );
+  const machine = normalizeMachine(
+    firstDefined(flags.machine, env.ZXS_MACHINE, config.machine),
+  );
 
   return {
     entry: firstDefined(flags.entry, config.entry),
@@ -147,6 +166,7 @@ export function resolveConfig(options: ResolveOptions = {}): ResolvedConfig {
     assembler,
     outDir: firstDefined(flags.outDir, config.outDir) ?? DEFAULT_OUT_DIR,
     tests: firstDefined(config.tests) ?? DEFAULT_TESTS_DIR,
+    machine,
     name: config.name,
     template: config.template,
     toolkit: config.toolkit,
@@ -158,6 +178,17 @@ export function resolveConfig(options: ResolveOptions = {}): ResolvedConfig {
  * a USER_ERROR advising the file argument or an `entry` in `zx.config.json` when
  * none is configured. (The build service, a later slice, calls this.)
  */
+/** The assembler target for a machine profile: Z80N is always present on the Next. */
+export function assemblerTargetFor(machine: MachineProfile): 'z80' | 'z80n' {
+  return machine === 'zxnext' ? 'z80n' : 'z80';
+}
+
+/** Parse a `--machine` CLI value (the same normalization as config/env). */
+export function parseMachineFlag(value: unknown): MachineProfile | undefined {
+  if (value === undefined) return undefined;
+  return normalizeMachine(String(value));
+}
+
 export function requireEntry(resolved: ResolvedConfig): string {
   if (!resolved.entry) {
     throw userError(

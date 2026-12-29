@@ -27,7 +27,7 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Command } from 'commander';
-import { resolveConfig } from '../config/config.js';
+import { parseMachineFlag, resolveConfig } from '../config/config.js';
 import { ExitCode, userError, type Envelope } from '../output/envelope.js';
 import type { CommandContext } from '../registry.js';
 import { parseAddress } from '../util/address.js';
@@ -84,6 +84,8 @@ export interface VerifyOptions {
   scale?: number | undefined;
   /** `--border`: the screenshot is the 320×240 bordered frame (CLI-PROD-RUN-008). */
   border?: boolean | undefined;
+  /** `--machine` override (`48k` | `zxnext`). */
+  machine?: string | undefined;
 }
 
 /**
@@ -97,11 +99,15 @@ export function runVerify(options: VerifyOptions = {}): VerifyEnvelope {
 
   // Stage 1 — load project config (RT-PROD-VERIFY-001 step 1). `org`/`outDir` feed the run
   // stage; the entry requirement is enforced by `runBuild` (a missing entry → USER_ERROR).
-  const resolved = resolveConfig({ cwd });
+  const resolved = resolveConfig({ cwd, flags: { machine: parseMachineFlag(options.machine) } });
   const org = parseAddress(resolved.org, 'verify');
 
   // Stage 2 — build (the sole build service; CLI-PROD-RULE-VERIFY-001).
-  const { envelope: build, program } = buildProject({ cwd, outDir: resolved.outDir });
+  const { envelope: build, program } = buildProject({
+    cwd,
+    outDir: resolved.outDir,
+    machine: resolved.machine,
+  });
   if (!build.ok) {
     // Build failure short-circuits: no run, no screenshot, no tests (step 3 gate).
     return {
@@ -119,7 +125,7 @@ export function runVerify(options: VerifyOptions = {}): VerifyEnvelope {
     throw userError('verify: the build reported success but produced no binary', 'verify');
   }
   const loadOrigin = programLoadOrigin(program.origin, org);
-  const machine = loadBytesMachine(program.bytes, loadOrigin);
+  const machine = loadBytesMachine(program.bytes, loadOrigin, resolved.machine);
   const result = runProgram(machine, loadOrigin, { frames: DEFAULT_FRAMES, detectHangs: true });
   const boot: RunBoot = { source: 'build', org: loadOrigin, entry: build.entry };
   const run = buildRunEnvelope(result, boot);
@@ -140,7 +146,9 @@ export function runVerify(options: VerifyOptions = {}): VerifyEnvelope {
   // RT-PROD-EDGE-002: an absent dir passes on build+run alone; an empty suite passes
   // vacuously (`runTestSuite` reports total 0 → ok true).
   const testsDir = resolved.tests;
-  const tests = hasTestsDir(cwd, testsDir) ? buildTestEnvelope(runTestSuite(testsDir, cwd)) : undefined;
+  const tests = hasTestsDir(cwd, testsDir)
+    ? buildTestEnvelope(runTestSuite(testsDir, cwd, resolved.machine))
+    : undefined;
 
   // ok = build.ok AND run.ok AND (no tests ran OR tests.failed === 0) (RT-PROD-VERIFY-002).
   const ok = build.ok && run.ok && (tests === undefined || tests.failed === 0);
@@ -200,6 +208,7 @@ interface VerifyCliOptions {
   screenshot?: string;
   scale?: string;
   border?: boolean;
+  machine?: string;
 }
 
 /** The `verify` command handler: maps the CLI context onto the verify pipeline. */
@@ -210,6 +219,7 @@ export function verifyCommand(context: CommandContext): VerifyEnvelope {
     screenshot: options.screenshot,
     scale: options.scale !== undefined ? Number(options.scale) : undefined,
     border: options.border === true,
+    machine: options.machine,
   });
 }
 
@@ -220,6 +230,7 @@ export function configureVerifyCommand(command: Command): void {
     .option('--screenshot <file>', 'screenshot output path (default .zxs/verify-screen.png)')
     .option('--scale <n>', 'integer upscale 1..4 for the screenshot (default 1)')
     .option('--border', 'make the screenshot the 320x240 frame with the border (from the last frame)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--json', 'emit a single machine-readable JSON envelope');
 }
 

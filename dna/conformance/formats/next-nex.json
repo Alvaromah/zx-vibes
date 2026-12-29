@@ -1,0 +1,107 @@
+{
+  "id": "NEX-FORMAT-001",
+  "tier": "fidelity",
+  "provenance": "next-spec",
+  "input": {
+    "kind": "nex-format",
+    "note": ".nex V1.2 layout per dna/domain/nex-format.md (SpecNext Wiki NEX file format oldid 11883): 512-byte header offsets, bank map/order, optional palette and loading-screen block skipping, and the rejection cases the parser must fail loud on.",
+    "cases": [
+      {
+        "name": "roundtrip-v12",
+        "banks": [{ "bank": 2, "bytesHex": "010203" }, { "bank": 5, "bytesHex": "AA55" }],
+        "pc": "8000",
+        "sp": "FF00",
+        "border": 7,
+        "entryBank": 0,
+        "ramRequired": 1,
+        "preserveNextRegs": false
+      },
+      {
+        "name": "roundtrip-options",
+        "banks": [{ "bank": 0, "bytesHex": "DEAD" }],
+        "pc": "C000",
+        "sp": "1234",
+        "border": 2,
+        "entryBank": 7,
+        "ramRequired": 0,
+        "preserveNextRegs": true
+      },
+      { "name": "no-banks", "banks": [], "pc": "8000" },
+      {
+        "name": "blocks-palette-layer2-ula",
+        "banks": [{ "bank": 2, "bytesHex": "7E" }],
+        "pc": "8000",
+        "blocks": { "flags": 3, "paletteFill": "AA", "screenFill": { "layer2": "11", "ula": "22" } }
+      },
+      {
+        "name": "blocks-no-palette-flag",
+        "banks": [{ "bank": 2, "bytesHex": "7E" }],
+        "pc": "8000",
+        "blocks": { "flags": 129, "screenFill": { "layer2": "11" } }
+      },
+      { "name": "reject-bad-signature", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 0, "bytesHex": "4E787474" }] },
+      { "name": "reject-v13", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 4, "bytesHex": "56312E33" }] },
+      { "name": "reject-bank-count", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 9, "bytesHex": "02" }] },
+      { "name": "reject-bank-flag", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 20, "bytesHex": "02" }] },
+      { "name": "reject-border", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 11, "bytesHex": "08" }] },
+      { "name": "reject-preserve", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 134, "bytesHex": "02" }] },
+      { "name": "reject-entry-bank", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 139, "bytesHex": "70" }] },
+      { "name": "reject-unknown-screen-flag", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "patch": [{ "offset": 10, "bytesHex": "41" }] },
+      { "name": "reject-truncated", "banks": [{ "bank": 2, "bytesHex": "00" }], "pc": "8000", "truncate": 600 }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "roundtrip-v12",
+        "header": { "version": "V1.2", "ramRequired": 1, "border": 7, "sp": "FF00", "pc": "8000", "entryBank": 0, "preserveNextRegs": false, "loadScreenFlags": "80" },
+        "headerBytes": { "0": "4E657874", "4": "56312E32", "8": "01", "9": "02", "10": "80", "11": "07", "12": "00FF", "14": "0080", "20": "01", "23": "01", "134": "00", "139": "00" },
+        "bankOrder": [5, 2],
+        "banks": [
+          { "bank": 2, "length": 16384, "prefixHex": "010203" },
+          { "bank": 5, "length": 16384, "prefixHex": "AA55" }
+        ]
+      },
+      {
+        "name": "roundtrip-options",
+        "header": { "version": "V1.2", "ramRequired": 0, "border": 2, "sp": "1234", "pc": "C000", "entryBank": 7, "preserveNextRegs": true, "loadScreenFlags": "80" },
+        "headerBytes": { "8": "00", "11": "02", "12": "3412", "14": "00C0", "18": "01", "134": "01", "139": "07" },
+        "bankOrder": [0],
+        "banks": [{ "bank": 0, "length": 16384, "prefixHex": "DEAD" }]
+      },
+      {
+        "name": "no-banks",
+        "header": { "version": "V1.2", "sp": "FF00", "pc": "8000", "loadScreenFlags": "80" },
+        "bankOrder": []
+      },
+      {
+        "name": "blocks-palette-layer2-ula",
+        "header": { "loadScreenFlags": "03", "pc": "8000" },
+        "palette": { "size": 512, "firstByte": "AA" },
+        "screens": [
+          { "kind": "layer2", "size": 49152, "firstByte": "11" },
+          { "kind": "ula", "size": 6912, "firstByte": "22" }
+        ],
+        "bankOrder": [2],
+        "banks": [{ "bank": 2, "length": 16384, "prefixHex": "7E" }]
+      },
+      {
+        "name": "blocks-no-palette-flag",
+        "header": { "loadScreenFlags": "81", "pc": "8000" },
+        "screens": [{ "kind": "layer2", "size": 49152, "firstByte": "11" }],
+        "bankOrder": [2],
+        "banks": [{ "bank": 2, "length": 16384, "prefixHex": "7E" }]
+      },
+      { "name": "reject-bad-signature", "errorContains": "signature" },
+      { "name": "reject-v13", "errorContains": "unsupported NEX version" },
+      { "name": "reject-bank-count", "errorContains": "declares 2 bank" },
+      { "name": "reject-bank-flag", "errorContains": "flag must be 0 or 1" },
+      { "name": "reject-border", "errorContains": "border" },
+      { "name": "reject-preserve", "errorContains": "preserve" },
+      { "name": "reject-entry-bank", "errorContains": "entry bank" },
+      { "name": "reject-unknown-screen-flag", "errorContains": "loading-screen flag" },
+      { "name": "reject-truncated", "errorContains": "truncated" }
+    ]
+  },
+  "normalization": { "profile": "custom" }
+}

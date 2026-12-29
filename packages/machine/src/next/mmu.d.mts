@@ -1,0 +1,17 @@
+import type { NextMachine } from "./next.mjs";
+export const NEXT_PAGE_SIZE: number;
+export const NEXT_PAGE_SHIFT: number;
+export const NEXT_MMU_SLOTS: number;
+export const NEXT_MMU_FIRST_REG: number;
+export const NEXT_RAM_PAGES: number;
+export const NEXT_BACKING_PAGES: number;
+export const NEXT_RAM_SIZE: number;
+export const NEXT_ROM_PAGE: number;
+export const NEXT_ROM_SIZE: number;
+export const NEXT_MMU_RESET: readonly number[];
+export function readNextMemory(machine: NextMachine, address: number): number;
+export function writeNextMemory(machine: NextMachine, address: number, value: number): void;
+export function readNextPage(machine: NextMachine, page: number, offset?: number): number;
+export function writeNextPage(machine: NextMachine, page: number, bytes: Uint8Array, offset?: number): number;
+export function readNextWindow(machine: NextMachine): Uint8Array<ArrayBuffer>;
+export function createNextMemoryView(machine: NextMachine): Uint8Array<ArrayBuffer>;

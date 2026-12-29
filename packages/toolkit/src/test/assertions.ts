@@ -21,6 +21,7 @@ import {
   nonBlankCellsImage,
   renderRgbaImage,
   screenIncludesText,
+  type RgbaImage,
 } from '../observe/screen.js';
 // The one PNG decoder (CLI-PROD-RULE-SCREENSHOT-001) — shared with `screen --diff`.
 import { decodePng } from '../observe/screenshot.js';
@@ -45,7 +46,9 @@ export interface Snapshot {
   memory: Uint8Array;
   /** The 6912-byte screen image view (display file + attribute file). */
   screen: Uint8Array;
-  /** FNV-1a hash of `screen` (screenChanged). */
+  /** Next-composited framebuffer captured when the profile is zxnext (screenDiff). */
+  rendered?: RgbaImage;
+  /** FNV-1a hash of `screen` (48K) or `rendered.data` (Next) (screenChanged). */
   screenHash: string;
   /** ULA border colour 0..7 in effect at capture (borderColor). */
   border: number;
@@ -323,7 +326,7 @@ export function evaluateAssertion(a: RawAssertion, target: Snapshot, ctx: RunCon
       }
       const base = decodePng(file);
       if (!base) return `screenDiff: cannot decode baseline PNG: ${baseline}`;
-      const diff = diffPixelCount(renderRgbaImage(target.screen, 0), base);
+      const diff = diffPixelCount(target.rendered ?? renderRgbaImage(target.screen, 0), base);
       if (diff > maxDiff) {
         const detail = Number.isFinite(diff)
           ? `${diff} differing pixel(s)`

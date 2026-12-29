@@ -58,6 +58,27 @@ use by hand — is:
    fresh, so a bare `zxs screen` shows a machine that has not run yet.)
 6. `zxs verify` — the acceptance gate (build → run → screenshot → tests).
 
+## ZX Spectrum Next
+
+The same CLI and emulator core also support an opt-in **ZX Spectrum Next**
+profile (`--machine zxnext`, alias `next`) with Z80N assembly, `.nex` V1.2
+images, 2 MiB MMU/NextRegs, 9-bit palettes, Enhanced ULA/ULANext, Layer 2,
+sprites, tilemap, LoRes/Timex, copper, raster line interrupts, AY/TurboSound,
+DACs, zxnDMA and stereo `run --wav` capture, and v2 sessions. Start a Next
+project with `zxs new my-next --template next`; the knowledge pack installed by
+`zxs setup` includes the Next reference, `next-profile` skill and a tested Next
+recipe.
+The default 48K profile is unchanged. See [`docs/next.md`](docs/next.md) for
+the workflow, implemented features and current limits.
+
+```bash
+zx.config.json: {"machine":"zxnext"}
+zxs build --nex
+zxs run --machine zxnext --nex program.nex --frames 120 --json
+zxs screen --machine zxnext --png next.png
+zxs preview --blank --machine zxnext
+```
+
 ## Recipes
 
 [`docs/recipes.md`](docs/recipes.md) is the task-shaped cookbook — start
@@ -83,14 +104,19 @@ there when you (or your agent) want to:
 - `zxs preview` — browser playback of the current project, a blank 48K
   machine (`--blank`), or `.z80`/`.tap`/`.tzx`/`.bin` files.
 - `zxs state` — `.zxstate` sessions shared between the CLI and the MCP
-  server, with `.z80`/`.tap`/`.scr` export.
+  server, with `.z80`/`.tap`/`.scr` export for 48K and `.nex` export for Next.
+- `zxs --machine zxnext` — opt-in ZX Spectrum Next profile: Z80N, `.nex`,
+  MMU/NextRegs, Next video (palettes, ULA/ULANext, Layer 2, sprites, tilemap,
+  LoRes/Timex, copper, raster interrupts), AY/TurboSound, DACs, zxnDMA and
+  stereo WAV capture; see [`docs/next.md`](docs/next.md).
 - `zxs-mcp` — MCP server for Claude, Codex, and other MCP-capable agents.
 - `zxasm` — the embedded TypeScript Z80 assembler/disassembler (no native
   dependencies), accepting sjasmplus-style syntax.
 - `zxs snapshot` / `scan` / `xref` — reverse-engineering extras behind
   `ZXS_REVENG=on`.
 - `@zx-vibes/cpu`, `@zx-vibes/ula`, `@zx-vibes/machine` — standalone emulator
-  cores, pinned by the executable conformance suite in `dna/`.
+  cores (48K + opt-in ZX Spectrum Next profile), pinned by the executable
+  conformance suite in `dna/`.
 
 ## CLI tour
 
@@ -233,7 +259,7 @@ dna/                Source-of-truth specs + executable conformance suite
 packages/asm/       @zx-vibes/asm assembler/disassembler (zxasm)
 packages/cpu/       @zx-vibes/cpu Z80 CPU core
 packages/ula/       @zx-vibes/ula ULA video/timing core
-packages/machine/   @zx-vibes/machine 48K machine integration
+packages/machine/   @zx-vibes/machine 48K + ZX Spectrum Next machine integration
 packages/toolkit/   @zx-vibes/toolkit zxs CLI, MCP server, preview player
 packages/zx-vibes/  zx-vibes umbrella package and bin shims
 examples/           Browser demos of the machine core (prebuilt bundle)

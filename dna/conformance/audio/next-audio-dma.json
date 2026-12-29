@@ -1,0 +1,2984 @@
+{
+  "id": "NEXT-AUDIO-DMA-001",
+  "tier": "fidelity",
+  "provenance": "next-spec",
+  "input": {
+    "note": "ZX Spectrum Next M5 audio and DMA conformance (AY/TurboSound, DACs, mixer, zxnDMA/Zilog DMA, PCM capture; dna/domain/next-audio.md, ADR-0037).",
+    "kind": "next-audio-dma-query",
+    "cases": [
+      {
+        "name": "ay-reset-defaults",
+        "operations": []
+      },
+      {
+        "name": "ay-port-register-write-read",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "34"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FE"
+          }
+        ]
+      },
+      {
+        "name": "ay-mode-read-masks-and-unused-address",
+        "setup": {
+          "registers": {
+            "pc": "0000"
+          }
+        },
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "06",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "55"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "AF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "name": "ay-ay-mode-read-mask-r1",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "06",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "AF"
+          }
+        ]
+      },
+      {
+        "name": "ay-ym-read-preserves-full-register",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "AF"
+          }
+        ]
+      },
+      {
+        "name": "ay-ay-mode-volume-table",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "06",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          }
+        ]
+      },
+      {
+        "name": "ay-turbosound-chip-select-and-pan",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "11"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FE"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "22"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FD"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "33"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "DE"
+          }
+        ]
+      },
+      {
+        "name": "ay-turbosound-off-freezes-selection",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FD"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "11"
+          }
+        ]
+      },
+      {
+        "name": "ay-hold-reset-ignores-ports",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "06",
+            "value": "03"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "34"
+          }
+        ]
+      },
+      {
+        "name": "ay-tone-channel-a-abc",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "64"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FE"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 448
+          }
+        ]
+      },
+      {
+        "name": "ay-tone-channel-b-stereo-center",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "64"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "03"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FD"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 448
+          }
+        ]
+      },
+      {
+        "name": "ay-envelope-shape8-falling-saw",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "10"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0B"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "10"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0C"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0D"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "08"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 256
+          }
+        ]
+      },
+      {
+        "name": "ay-envelope-r13-restarts-envelope",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "10"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0B"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "10"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0C"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0D"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "08"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 256
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0D"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "08"
+          }
+        ]
+      },
+      {
+        "name": "ay-noise-channel-a-mixed",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "06"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "F7"
+          },
+          { "op": "advanceVideo", "tStates": 1100 }
+        ]
+      },
+      {
+        "name": "ay-stereo-abc-volumes",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-stereo-acb-nextreg08-bit5",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "30"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-mono-chip0-nextreg09-bit5",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "09",
+            "value": "20"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-pan-left-only-chip0",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "DF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-pan-right-only-chip0",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "BF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-turbosound-three-chips-sum",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FE"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FD"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          }
+        ]
+      },
+      {
+        "name": "ay-turbosound-off-only-selected-chip",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "12"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FE"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "FD"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "name": "dac-disabled-ignores-ports-and-rest",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "00DF",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000F",
+            "value": "00"
+          }
+        ]
+      },
+      {
+        "name": "dac-enable-ports-a-b-c-d",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writePort",
+            "port": "00DF",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000F",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "004F",
+            "value": "00"
+          }
+        ]
+      },
+      {
+        "name": "dac-pentagon-gs-covox-ports",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writePort",
+            "port": "00DF",
+            "value": "40"
+          },
+          {
+            "op": "writePort",
+            "port": "00B3",
+            "value": "80"
+          }
+        ]
+      },
+      {
+        "name": "dac-0x84-card-disable",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "84",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "00DF",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000F",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "004F",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "00B3",
+            "value": "00"
+          }
+        ]
+      },
+      {
+        "name": "dac-0xfb-maps-d-only-when-soundrive2-on",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writePort",
+            "port": "00FB",
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "name": "dac-0xfb-maps-pentagon-a-d-when-soundrive2-off",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "84",
+            "value": "FB"
+          },
+          {
+            "op": "writePort",
+            "port": "00FB",
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "name": "dac-nextreg-mirrors-2c-2d-2e",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "2C",
+            "value": "FF"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "2D",
+            "value": "00"
+          },
+          {
+            "op": "writeNextReg",
+            "reg": "2E",
+            "value": "00"
+          }
+        ]
+      },
+      {
+        "name": "mixer-beeper-ear-mic-baseline",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "00FE",
+            "value": "18"
+          }
+        ]
+      },
+      {
+        "name": "mixer-issue2-mutes-mic",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "11"
+          },
+          {
+            "op": "writePort",
+            "port": "00FE",
+            "value": "18"
+          }
+        ]
+      },
+      {
+        "name": "mixer-speaker-exclusive-mutes-beeper",
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "06",
+            "value": "40"
+          },
+          {
+            "op": "writePort",
+            "port": "00FE",
+            "value": "18"
+          }
+        ]
+      },
+      {
+        "name": "dma-memory-copy-sync-and-read-sequence",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "11223344"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "04"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "50"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "AD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "90"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          }
+        ]
+      },
+      {
+        "name": "dma-zilog-mode-length-plus-one",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "1122334455"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "03"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "50"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "AD"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "91"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "000B",
+            "value": "87"
+          }
+        ]
+      },
+      {
+        "name": "dma-decrement-source-address-mode",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "01020304"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "03"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "04"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "04"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "50"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "AD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "92"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          }
+        ]
+      },
+      {
+        "name": "dma-burst-prescaler-to-dac-pcm-capture",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "004080C0"
+          },
+          {
+            "op": "startAudioCapture"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "04"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "68"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "22"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "DF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 170
+          }
+        ]
+      },
+      {
+        "name": "dma-burst-auto-restart-reloads-block",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeNextReg",
+            "reg": "08",
+            "value": "18"
+          },
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "00FF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "68"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "22"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "DF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "A2"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 90
+          }
+        ]
+      },
+      {
+        "name": "dma-burst-prescaler-schedules-period",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "04"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "68"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "22"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "DF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          }
+        ]
+      },
+      {
+        "name": "dma-continue-resumes-without-load",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "010203040506"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "50"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "AD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "93"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "D3"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          }
+        ]
+      },
+      {
+        "name": "dma-read-mask-and-status-command",
+        "setup": {},
+        "operations": [
+          {
+            "op": "writeMem",
+            "address": "8000",
+            "bytesHex": "AA"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "83"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "7D"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "80"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "54"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "50"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "AD"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "91"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "82"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "CF"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "87"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "BB"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "41"
+          }
+        ]
+      },
+      {
+        "name": "dma-read-status-command-bf",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "BF"
+          }
+        ]
+      },
+      {
+        "name": "dma-reset-command-clears-status-and-timing",
+        "operations": [
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "68"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "22"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "A2"
+          },
+          {
+            "op": "writePort",
+            "port": "006B",
+            "value": "C3"
+          }
+        ]
+      },
+      {
+        "name": "capture-beeper-stereo-pcm",
+        "operations": [
+          {
+            "op": "startAudioCapture"
+          },
+          {
+            "op": "writePort",
+            "port": "00FE",
+            "value": "10"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 448
+          }
+        ]
+      },
+      {
+        "name": "capture-ay-constant-mix-pcm",
+        "operations": [
+          {
+            "op": "startAudioCapture"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FF"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "09"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "0A"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 448
+          }
+        ]
+      },
+      {
+        "name": "capture-ay-tone-pcm-range",
+        "operations": [
+          {
+            "op": "startAudioCapture"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "08"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "0F"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "02"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "01"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "00"
+          },
+          {
+            "op": "writePort",
+            "port": "FFFD",
+            "value": "07"
+          },
+          {
+            "op": "writePort",
+            "port": "BFFD",
+            "value": "FE"
+          },
+          {
+            "op": "advanceVideo",
+            "tStates": 1600
+          }
+        ]
+      }
+    ]
+  },
+  "normalization": { "profile": "custom" },
+  "expected": {
+    "cases": [
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 7,
+            "expect": "FF"
+          },
+          {
+            "chip": 1,
+            "reg": 7,
+            "expect": "FF"
+          },
+          {
+            "chip": 2,
+            "reg": 7,
+            "expect": "FF"
+          },
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "00"
+          }
+        ],
+        "ayState": {
+          "selected": 3,
+          "pans": [
+            3,
+            3,
+            3
+          ]
+        },
+        "audioLevels": {
+          "left": 1536,
+          "right": 1536,
+          "ear": 0,
+          "mic": 0,
+          "ay": {
+            "left": 0,
+            "right": 0
+          },
+          "dac": {
+            "left": 1024,
+            "right": 1024
+          },
+          "pi": 512
+        },
+        "name": "ay-reset-defaults"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "34"
+          },
+          {
+            "chip": 0,
+            "reg": 1,
+            "expect": "12"
+          },
+          {
+            "chip": 0,
+            "reg": 7,
+            "expect": "FE"
+          },
+          {
+            "chip": 0,
+            "reg": 8,
+            "expect": "0F"
+          }
+        ],
+        "portReads": [
+          {
+            "port": "FFFD",
+            "expect": "FE"
+          },
+          {
+            "port": "BFF5",
+            "expect": "C7"
+          }
+        ],
+        "name": "ay-port-register-write-read"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "55"
+          },
+          {
+            "chip": 0,
+            "reg": 1,
+            "expect": "AF"
+          }
+        ],
+        "portReads": [
+          {
+            "port": "FFFD",
+            "expect": "55"
+          },
+          {
+            "port": "BFF5",
+            "expect": "D0"
+          }
+        ],
+        "name": "ay-mode-read-masks-and-unused-address"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 1,
+            "expect": "AF"
+          }
+        ],
+        "portReads": [
+          {
+            "port": "FFFD",
+            "expect": "0F"
+          },
+          {
+            "port": "BFF5",
+            "expect": "C1"
+          }
+        ],
+        "name": "ay-ay-mode-read-mask-r1"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 1,
+            "expect": "AF"
+          }
+        ],
+        "portReads": [
+          {
+            "port": "FFFD",
+            "expect": "AF"
+          }
+        ],
+        "name": "ay-ym-read-preserves-full-register"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 40,
+            "right": 0
+          }
+        },
+        "name": "ay-ay-mode-volume-table"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "11"
+          },
+          {
+            "chip": 1,
+            "reg": 0,
+            "expect": "22"
+          },
+          {
+            "chip": 2,
+            "reg": 0,
+            "expect": "33"
+          }
+        ],
+        "ayState": {
+          "selected": 2,
+          "pans": [
+            3,
+            2,
+            3
+          ]
+        },
+        "name": "ay-turbosound-chip-select-and-pan"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "11"
+          },
+          {
+            "chip": 2,
+            "reg": 0,
+            "expect": "00"
+          }
+        ],
+        "ayState": {
+          "selected": 3,
+          "pans": [
+            3,
+            3,
+            3
+          ]
+        },
+        "name": "ay-turbosound-off-freezes-selection"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 0,
+            "expect": "00"
+          },
+          {
+            "chip": 0,
+            "reg": 7,
+            "expect": "FF"
+          }
+        ],
+        "audioLevels": {
+          "ay": {
+            "left": 0,
+            "right": 0
+          }
+        },
+        "portReads": [
+          {
+            "port": "FFFD",
+            "expect": "FF"
+          },
+          {
+            "port": "BFF5",
+            "expect": "C0"
+          }
+        ],
+        "name": "ay-hold-reset-ignores-ports"
+      },
+      {
+        "audioLevels": {
+          "left": 1791,
+          "right": 1536,
+          "ear": 0,
+          "mic": 0,
+          "ay": {
+            "left": 255,
+            "right": 0
+          },
+          "dac": {
+            "left": 1024,
+            "right": 1024
+          },
+          "pi": 512
+        },
+        "name": "ay-tone-channel-a-abc"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 255
+          }
+        },
+        "name": "ay-tone-channel-b-stereo-center"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 224,
+            "right": 0
+          }
+        },
+        "name": "ay-envelope-shape8-falling-saw"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 0
+          }
+        },
+        "name": "ay-envelope-r13-restarts-envelope"
+      },
+      {
+        "ayRegisters": [
+          {
+            "chip": 0,
+            "reg": 6,
+            "expect": "01"
+          }
+        ],
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 0
+          }
+        },
+        "name": "ay-noise-channel-a-mixed"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 255
+          }
+        },
+        "name": "ay-stereo-abc-volumes"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 510,
+            "right": 255
+          }
+        },
+        "name": "ay-stereo-acb-nextreg08-bit5"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 510,
+            "right": 510
+          }
+        },
+        "name": "ay-mono-chip0-nextreg09-bit5"
+      },
+      {
+        "ayState": {
+          "selected": 3,
+          "pans": [
+            2,
+            3,
+            3
+          ]
+        },
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 0
+          }
+        },
+        "name": "ay-pan-left-only-chip0"
+      },
+      {
+        "ayState": {
+          "selected": 3,
+          "pans": [
+            1,
+            3,
+            3
+          ]
+        },
+        "audioLevels": {
+          "ay": {
+            "left": 0,
+            "right": 255
+          }
+        },
+        "name": "ay-pan-right-only-chip0"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 765,
+            "right": 765
+          }
+        },
+        "name": "ay-turbosound-three-chips-sum"
+      },
+      {
+        "audioLevels": {
+          "ay": {
+            "left": 255,
+            "right": 255
+          }
+        },
+        "name": "ay-turbosound-off-only-selected-chip"
+      },
+      {
+        "dacChannels": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "audioLevels": {
+          "dac": {
+            "left": 1024,
+            "right": 1024
+          }
+        },
+        "name": "dac-disabled-ignores-ports-and-rest"
+      },
+      {
+        "dacChannels": [
+          0,
+          255,
+          0,
+          0
+        ],
+        "audioLevels": {
+          "left": 1532,
+          "right": 512,
+          "ear": 0,
+          "mic": 0,
+          "ay": {
+            "left": 0,
+            "right": 0
+          },
+          "dac": {
+            "left": 1020,
+            "right": 0
+          },
+          "pi": 512
+        },
+        "name": "dac-enable-ports-a-b-c-d"
+      },
+      {
+        "dacChannels": [
+          64,
+          128,
+          128,
+          64
+        ],
+        "audioLevels": {
+          "dac": {
+            "left": 768,
+            "right": 768
+          }
+        },
+        "name": "dac-pentagon-gs-covox-ports"
+      },
+      {
+        "dacChannels": [
+          128,
+          128,
+          128,
+          128
+        ],
+        "name": "dac-0x84-card-disable"
+      },
+      {
+        "dacChannels": [
+          128,
+          128,
+          128,
+          32
+        ],
+        "name": "dac-0xfb-maps-d-only-when-soundrive2-on"
+      },
+      {
+        "dacChannels": [
+          32,
+          128,
+          128,
+          32
+        ],
+        "name": "dac-0xfb-maps-pentagon-a-d-when-soundrive2-off"
+      },
+      {
+        "nextRegs": {
+          "2C": "FF",
+          "2D": "00",
+          "2E": "00"
+        },
+        "dacChannels": [
+          0,
+          255,
+          0,
+          0
+        ],
+        "audioLevels": {
+          "dac": {
+            "left": 1020,
+            "right": 0
+          }
+        },
+        "name": "dac-nextreg-mirrors-2c-2d-2e"
+      },
+      {
+        "audioLevels": {
+          "left": 2176,
+          "right": 2176,
+          "ear": 512,
+          "mic": 128,
+          "ay": {
+            "left": 0,
+            "right": 0
+          },
+          "dac": {
+            "left": 1024,
+            "right": 1024
+          },
+          "pi": 512
+        },
+        "name": "mixer-beeper-ear-mic-baseline"
+      },
+      {
+        "audioLevels": {
+          "left": 2048,
+          "right": 2048,
+          "ear": 512,
+          "mic": 0
+        },
+        "name": "mixer-issue2-mutes-mic"
+      },
+      {
+        "audioLevels": {
+          "left": 1536,
+          "right": 1536,
+          "ear": 0,
+          "mic": 0
+        },
+        "name": "mixer-speaker-exclusive-mutes-beeper"
+      },
+      {
+        "memoryBytes": [
+          {
+            "address": "9000",
+            "bytesHex": "11223344"
+          }
+        ],
+        "dmaState": {
+          "active": false,
+          "statusEndOfBlock": false,
+          "statusAtLeastOne": true,
+          "transferred": 4,
+          "addrA": 32772,
+          "addrB": 36868,
+          "zilogMode": false
+        },
+        "portReads": [
+          {
+            "port": "006B",
+            "expect": "1B"
+          },
+          {
+            "port": "006B",
+            "expect": "04"
+          },
+          {
+            "port": "006B",
+            "expect": "00"
+          },
+          {
+            "port": "006B",
+            "expect": "04"
+          },
+          {
+            "port": "006B",
+            "expect": "80"
+          },
+          {
+            "port": "006B",
+            "expect": "04"
+          },
+          {
+            "port": "006B",
+            "expect": "90"
+          }
+        ],
+        "name": "dma-memory-copy-sync-and-read-sequence"
+      },
+      {
+        "memoryBytes": [
+          {
+            "address": "9100",
+            "bytesHex": "11223344"
+          }
+        ],
+        "dmaState": {
+          "active": false,
+          "transferred": 4,
+          "addrA": 32772,
+          "addrB": 37124,
+          "zilogMode": true
+        },
+        "name": "dma-zilog-mode-length-plus-one"
+      },
+      {
+        "memoryBytes": [
+          {
+            "address": "9200",
+            "bytesHex": "04030201"
+          }
+        ],
+        "dmaState": {
+          "active": false,
+          "transferred": 4,
+          "addrA": 32767,
+          "addrB": 37380,
+          "portAMode": 0,
+          "portBMode": 1
+        },
+        "name": "dma-decrement-source-address-mode"
+      },
+      {
+        "dacChannels": [
+          192,
+          128,
+          128,
+          192
+        ],
+        "dmaState": {
+          "active": false,
+          "statusEndOfBlock": false,
+          "statusAtLeastOne": true,
+          "transferred": 4,
+          "addrA": 32772,
+          "addrB": 223,
+          "portBIsIO": true,
+          "portBMode": 2,
+          "prescaler": 10,
+          "periodMaster": 320,
+          "mode": 2
+        },
+        "pcmLength": 2,
+        "pcmSamples": [
+          {
+            "index": 0,
+            "expect": [
+              0,
+              0
+            ]
+          },
+          {
+            "index": 1,
+            "expect": [
+              -2048,
+              -2048
+            ]
+          }
+        ],
+        "name": "dma-burst-prescaler-to-dac-pcm-capture"
+      },
+      {
+        "dacChannels": [
+          255,
+          128,
+          128,
+          255
+        ],
+        "dmaState": {
+          "active": true,
+          "statusEndOfBlock": false,
+          "statusAtLeastOne": true,
+          "transferred": 0,
+          "addrA": 32768,
+          "addrB": 223,
+          "nextTransferMaster": 960,
+          "periodMaster": 320,
+          "autoRestart": true,
+          "prescaler": 10,
+          "mode": 2
+        },
+        "name": "dma-burst-auto-restart-reloads-block"
+      },
+      {
+        "dmaState": {
+          "active": true,
+          "transferred": 0,
+          "prescaler": 10,
+          "periodMaster": 320,
+          "nextTransferMaster": 320,
+          "statusEndOfBlock": true,
+          "statusAtLeastOne": false
+        },
+        "name": "dma-burst-prescaler-schedules-period"
+      },
+      {
+        "memoryBytes": [
+          {
+            "address": "9300",
+            "bytesHex": "01020304"
+          }
+        ],
+        "dmaState": {
+          "active": false,
+          "transferred": 2,
+          "addrA": 32772,
+          "addrB": 37636
+        },
+        "name": "dma-continue-resumes-without-load"
+      },
+      {
+        "portReads": [
+          {
+            "port": "006B",
+            "expect": "1B"
+          },
+          {
+            "port": "006B",
+            "expect": "91"
+          },
+          {
+            "port": "006B",
+            "expect": "1B"
+          }
+        ],
+        "dmaState": {
+          "transferred": 1,
+          "addrA": 32769,
+          "addrB": 37121
+        },
+        "name": "dma-read-mask-and-status-command"
+      },
+      {
+        "portReads": [
+          {
+            "port": "006B",
+            "expect": "3A"
+          },
+          {
+            "port": "006B",
+            "expect": "3A"
+          }
+        ],
+        "name": "dma-read-status-command-bf"
+      },
+      {
+        "dmaState": {
+          "active": false,
+          "statusEndOfBlock": true,
+          "statusAtLeastOne": false,
+          "prescaler": 0,
+          "autoRestart": false,
+          "periodMaster": 48
+        },
+        "portReads": [
+          {
+            "port": "006B",
+            "expect": "3A"
+          }
+        ],
+        "name": "dma-reset-command-clears-status-and-timing"
+      },
+      {
+        "pcmLength": 5,
+        "pcmSamples": [
+          {
+            "index": 0,
+            "expect": [
+              2048,
+              2048
+            ]
+          },
+          {
+            "index": 1,
+            "expect": [
+              2048,
+              2048
+            ]
+          },
+          {
+            "index": 4,
+            "expect": [
+              2048,
+              2048
+            ]
+          }
+        ],
+        "name": "capture-beeper-stereo-pcm"
+      },
+      {
+        "pcmLength": 5,
+        "pcmSamples": [
+          {
+            "index": 0,
+            "expect": [
+              1020,
+              1020
+            ]
+          },
+          {
+            "index": 4,
+            "expect": [
+              1020,
+              1020
+            ]
+          }
+        ],
+        "name": "capture-ay-constant-mix-pcm"
+      },
+      {
+        "pcmSampleRange": [
+          0,
+          1020
+        ],
+        "name": "capture-ay-tone-pcm-range"
+      }
+    ]
+  }
+}

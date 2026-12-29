@@ -17,7 +17,7 @@
 //
 // This is the single machine primitive that makes RUN-BEEPER-001 observable.
 
-import { kempstonDecodes, type MachineIo } from '@zx-vibes/machine';
+import { kempstonDecodes, type Machine, type MachineIo } from '@zx-vibes/machine';
 import { keyboardByte } from './schedule.js';
 
 /** A beeper edge — `t` is the chronological machine clock at the write (seam for WAV). */
@@ -30,6 +30,11 @@ export interface BeeperEdge {
 
 /** Border colour reported when no port-`0xFE` write set it during the run (conventional white boot border). */
 export const DEFAULT_BORDER = 7;
+
+/** The border colour before any port-0xFE write: 48K boots white (7), Next hardware boots black (0). */
+export function defaultBorderFor(machine: Pick<Machine, 'profile'>): number {
+  return machine.profile === 'zxnext' ? 0 : DEFAULT_BORDER;
+}
 
 /**
  * One frame's border, as the raster renderer (preview/border-frame.ts) takes it: the

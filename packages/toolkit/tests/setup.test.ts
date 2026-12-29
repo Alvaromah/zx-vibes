@@ -52,7 +52,10 @@ describe('runSetup --agent claude (CLI-PROD-SETUP-001 / KP-PROD-PKG-001)', () =>
     // The pack rides inside the skill dir: reference + skills hub + a recipe triple.
     expect(env.installed).toContain('.claude/skills/zx-vibes/skills/INDEX.md');
     expect(env.installed).toContain('.claude/skills/zx-vibes/reference/memory-map.md');
+    expect(env.installed).toContain('.claude/skills/zx-vibes/reference/next-audio.md');
+    expect(env.installed).toContain('.claude/skills/zx-vibes/skills/next-profile.md');
     expect(env.installed).toContain('.claude/skills/zx-vibes/recipes/tile-collision/test.json');
+    expect(env.installed).toContain('.claude/skills/zx-vibes/recipes/next-copper-split/test.json');
     expect(env.skipped).toEqual([]);
     // Only the examples remain deferred — loud, not silently absent (C5).
     expect(env.deferred).toHaveLength(1);

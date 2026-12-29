@@ -32,6 +32,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadZ80OpcodeTable } from "../domain/z80-opcodes-check.mjs";
+import { loadZ80NTable } from "../domain/z80n-opcodes-check.mjs";
 
 const thisDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(thisDir, "..", "..", "..");
@@ -45,7 +46,7 @@ const ORG = 0x8000;
 
 // Deterministic sample operands for the table-seeded phase. Distinct values so a
 // transposed operand byte would surface as a byte mismatch.
-const SLOT_SAMPLE = { n: 0x12, "nn-low": 0x34, "nn-high": 0x12, e: 0x00, d: 0x05 };
+const SLOT_SAMPLE = { n: 0x12, m: 0x56, "nn-low": 0x34, "nn-high": 0x12, e: 0x00, d: 0x05 };
 
 // --- byte helpers ------------------------------------------------------------
 
@@ -83,17 +84,18 @@ function fillSlots(encodingBytes) {
 
 // --- the round-trip primitive (pure; takes injected asm for the self-test) ---
 
-function disasmAt(bytes, asm) {
+function disasmAt(bytes, asm, target = "z80") {
   const read = (addr) => {
     const i = (addr & 0xffff) - ORG;
     return i >= 0 && i < bytes.length ? bytes[i] & 0xff : 0;
   };
-  return asm.disassembleOne(read, ORG);
+  return target === "z80" ? asm.disassembleOne(read, ORG) : asm.disassembleOne(read, ORG, { target });
 }
 
-function assembleOne(text, asm) {
+function assembleOne(text, asm, target = "z80") {
   const source = `    ORG 0x${ORG.toString(16).toUpperCase()}\n    ${text}\n`;
-  const result = asm.assemble(source, { entryPath: "roundtrip.asm" });
+  const options = target === "z80" ? { entryPath: "roundtrip.asm" } : { entryPath: "roundtrip.asm", target };
+  const result = asm.assemble(source, options);
   if (!result.ok) return null;
   return Array.from(result.bytes, (b) => b & 0xff);
 }
@@ -103,18 +105,18 @@ function assembleOne(text, asm) {
  *   { ok:true, kind:'canonical'|'alias', mnemonic, instrBytes, reencoded }
  *   { ok:false, reason }
  */
-export function roundtripByteCase(bytes, asm) {
-  const line = disasmAt(bytes, asm);
+export function roundtripByteCase(bytes, asm, { target = "z80" } = {}) {
+  const line = disasmAt(bytes, asm, target);
   const mnemonic = line.text;
   const instrBytes = line.bytes.map((b) => b & 0xff);
   if (mnemonic.startsWith("DB ")) {
     return { ok: false, reason: `undecoded (DB fallback): bytes=${hexJoin(instrBytes)} -> "${mnemonic}"` };
   }
-  const reencoded = assembleOne(mnemonic, asm);
+  const reencoded = assembleOne(mnemonic, asm, target);
   if (reencoded === null) {
     return { ok: false, reason: `re-assemble failed for "${mnemonic}" (bytes=${hexJoin(instrBytes)})` };
   }
-  const mnemonic2 = disasmAt(reencoded, asm).text;
+  const mnemonic2 = disasmAt(reencoded, asm, target).text;
   if (mnemonic2 !== mnemonic) {
     return {
       ok: false,
@@ -186,6 +188,32 @@ export async function runRoundtrip({ asm, quiet = false } = {}) {
     tableStrict += 1;
   }
 
+  // Phase C — Z80N table strict round-trip (target "z80n", ADR-0033).
+  const z80nTable = await loadZ80NTable();
+  let z80nStrict = 0;
+  for (const enc of z80nTable.instructions) {
+    let bytes;
+    try {
+      bytes = fillSlots(enc.encoding.bytes);
+    } catch (error) {
+      failures.push(`C ${enc.id}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    const result = roundtripByteCase(bytes, resolvedAsm, { target: "z80n" });
+    if (!result.ok) {
+      failures.push(`C ${enc.id} ("${enc.canonicalSyntax}"): ${result.reason}`);
+      continue;
+    }
+    if (result.kind !== "canonical") {
+      failures.push(
+        `C ${enc.id} ("${enc.canonicalSyntax}"): Z80N row is not its own canonical encoding — ` +
+          `bytes ${hexJoin(bytes)} re-encode to ${hexJoin(result.reencoded)} via "${result.mnemonic}"`,
+      );
+      continue;
+    }
+    z80nStrict += 1;
+  }
+
   // Phase B — FUSE executable boundary + alias collapse.
   const skeletons = await loadFuseSkeletons();
   let fuseCanonical = 0;
@@ -214,11 +242,21 @@ export async function runRoundtrip({ asm, quiet = false } = {}) {
   if (!quiet) {
     console.log(
       `Assembler round-trip (ASM-ROUNDTRIP-001): table strict=${tableStrict}/${rows.length}, ` +
+        `Z80N strict=${z80nStrict}/${z80nTable.instructions.length}, ` +
         `FUSE skeletons=${skeletons.size} (canonical=${fuseCanonical}, decode-only alias=${fuseAlias}); ` +
         `encode o decode = identity on every documented form, mnemonic-stable over the executable ISA.`,
     );
   }
-  return { ok: true, tableStrict, tableRows: rows.length, fuseCanonical, fuseAlias, fuseTotal: skeletons.size };
+  return {
+    ok: true,
+    tableStrict,
+    tableRows: rows.length,
+    z80nStrict,
+    z80nRows: z80nTable.instructions.length,
+    fuseCanonical,
+    fuseAlias,
+    fuseTotal: skeletons.size,
+  };
 }
 
 async function main() {

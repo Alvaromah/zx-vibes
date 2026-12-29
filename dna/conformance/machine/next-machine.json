@@ -1,0 +1,130 @@
+{
+  "id": "NEXT-MACHINE-CORE-001",
+  "tier": "fidelity",
+  "provenance": "next-spec",
+  "input": {
+    "kind": "next-machine",
+    "note": "ZX Spectrum Next M2 machine core: direct-boot reset state, 2 MiB MMU window and aliasing, NextReg 0x243B/0x253B bus (via NEXTREG instructions and direct writes), turbo-scaled frame clock and interrupt window, optional ROM page 0xFF, reserved pages. Authority: SpecNext Wiki Memory map + NextReg tables (dna/domain/next-machine.md), ADR-0034 resolutions for M2 scope.",
+    "cases": [
+      { "name": "reset-defaults" },
+      { "name": "bank-load-read", "setup": { "banks": { "2": "11223344" } } },
+      {
+        "name": "mmu-remap-aliasing",
+        "setup": { "banks": { "2": "42", "8": "99" } },
+        "operations": [
+          { "op": "writeMem", "addr": "8000", "bytesHex": "55" },
+          { "op": "writeNextReg", "reg": "54", "value": "08" },
+          { "op": "writeMem", "addr": "8000", "bytesHex": "77" },
+          { "op": "writeNextReg", "reg": "54", "value": "04" }
+        ]
+      },
+      {
+        "name": "nextreg-cpu-instruction",
+        "setup": { "registers": { "pc": "8000" }, "memory": { "8000": "ED910703" } },
+        "operations": [{ "op": "step", "count": 1 }]
+      },
+      {
+        "name": "nextreg-cpu-mmu",
+        "setup": { "pageWrites": [{ "page": 8, "offset": 0, "bytesHex": "99" }], "registers": { "pc": "8000" }, "memory": { "8000": "ED915408" } },
+        "operations": [{ "op": "step", "count": 1 }]
+      },
+      { "name": "turbo-7", "operations": [{ "op": "writeNextReg", "reg": "07", "value": "01" }] },
+      { "name": "turbo-rescale", "setup": { "clock": 10000 }, "operations": [{ "op": "writeNextReg", "reg": "07", "value": "02" }] },
+      { "name": "turbo-rescale-28", "setup": { "clock": 60000 }, "operations": [{ "op": "writeNextReg", "reg": "07", "value": "03" }] },
+      {
+        "name": "rom-page-readonly",
+        "setup": { "romHex": "ABCD", "nextRegs": { "50": "FF", "51": "FF" } },
+        "operations": [{ "op": "writeMem", "addr": "0000", "bytesHex": "00" }]
+      },
+      {
+        "name": "reserved-page",
+        "setup": { "nextRegs": { "54": "E0" } },
+        "operations": [{ "op": "writeMem", "addr": "8000", "bytesHex": "FF" }]
+      },
+      {
+        "name": "interrupt-frame-im1",
+        "setup": {
+          "registers": { "pc": "8000", "sp": "FF00", "iff1": 1, "iff2": 1, "im": 1 },
+          "nextRegs": { "50": "00" },
+          "memory": { "0038": "76" }
+        },
+        "operations": [{ "op": "runFrame" }]
+      },
+      {
+        "name": "interrupt-frame-28mhz",
+        "setup": {
+          "registers": { "pc": "8000", "sp": "FF00", "iff1": 1, "iff2": 1, "im": 1 },
+          "nextRegs": { "07": "03", "50": "00" },
+          "memory": { "0038": "76" }
+        },
+        "operations": [{ "op": "runFrame" }]
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "reset-defaults",
+        "registers": { "pc": "8000", "sp": "FF00", "im": 1, "iff1": 0, "iff2": 0 },
+        "nextRegs": { "07": "00", "50": "FF", "51": "FF", "52": "0A", "53": "0B", "54": "04", "55": "05", "56": "00", "57": "01" },
+        "frameTStates": 69888,
+        "cpuClockHz": 3500000,
+        "clock": 0,
+        "tStatesTotal": 0,
+        "halted": false
+      },
+      {
+        "name": "bank-load-read",
+        "memory": { "8000": "11223344" },
+        "pages": [{ "page": 4, "offset": 0, "value": "11" }, { "page": 5, "offset": 0, "value": "00" }]
+      },
+      {
+        "name": "mmu-remap-aliasing",
+        "memory": { "8000": "55" },
+        "pages": [{ "page": 4, "offset": 0, "value": "55" }, { "page": 8, "offset": 0, "value": "77" }],
+        "nextRegs": { "54": "04" }
+      },
+      {
+        "name": "nextreg-cpu-instruction",
+        "registers": { "pc": "8004" },
+        "nextRegs": { "07": "03" },
+        "frameTStates": 559104,
+        "cpuClockHz": 28000000,
+        "clock": 20,
+        "tStates": 20
+      },
+      {
+        "name": "nextreg-cpu-mmu",
+        "registers": { "pc": "8004" },
+        "nextRegs": { "54": "08" },
+        "memory": { "8000": "99" },
+        "clock": 20,
+        "tStates": 20
+      },
+      { "name": "turbo-7", "nextRegs": { "07": "01" }, "frameTStates": 139776, "cpuClockHz": 7000000, "clock": 0 },
+      { "name": "turbo-rescale", "nextRegs": { "07": "02" }, "frameTStates": 279552, "cpuClockHz": 14000000, "clock": 40000 },
+      { "name": "turbo-rescale-28", "nextRegs": { "07": "03" }, "frameTStates": 559104, "cpuClockHz": 28000000, "clock": 480000 },
+      { "name": "rom-page-readonly", "memory": { "0000": "ABCD" } },
+      { "name": "reserved-page", "memory": { "8000": "00" } },
+      {
+        "name": "interrupt-frame-im1",
+        "registers": { "pc": "0038", "sp": "FEFE", "iff1": 0, "iff2": 0, "im": 1 },
+        "memory": { "FEFE": "0080" },
+        "accepted": 1,
+        "tStates": 69889,
+        "clock": 1,
+        "halted": true
+      },
+      {
+        "name": "interrupt-frame-28mhz",
+        "registers": { "pc": "0038", "sp": "FEFE", "iff1": 0, "iff2": 0, "im": 1 },
+        "memory": { "FEFE": "0080" },
+        "accepted": 1,
+        "tStates": 559105,
+        "clock": 1,
+        "halted": true
+      }
+    ]
+  },
+  "normalization": { "profile": "custom" }
+}

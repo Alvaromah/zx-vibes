@@ -33,7 +33,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Command } from 'commander';
-import type { Machine } from '@zx-vibes/machine';
+import { NEXT_BANK_COUNT, writeNex, type Machine, type NextMachine } from '@zx-vibes/machine';
+import { parseMachineFlag, resolveConfig } from '../config/config.js';
 import { userError } from '../output/envelope.js';
 import type { CommandContext } from '../registry.js';
 import { DEFAULT_BORDER } from '../runtime/io-device.js';
@@ -70,7 +71,7 @@ export type StateEnvelope = {
   breakpoints?: number;
   watchpoints?: number;
   /** Export format + byte length (`export`). */
-  format?: 'z80' | 'tap' | 'scr';
+  format?: 'nex' | 'z80' | 'tap' | 'scr';
   bytes?: number;
 };
 
@@ -78,6 +79,8 @@ export interface StateCommonOptions {
   cwd?: string | undefined;
   state?: string | undefined;
   bin?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
 }
 
@@ -101,6 +104,8 @@ function sourceSessionState(
   const { machine } = resolveObserveMachine({
     cwd,
     bin: options.bin,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'state',
   });
@@ -161,18 +166,37 @@ export function runStateReset(
 ): StateEnvelope {
   const cwd = resolve(options.cwd ?? process.cwd());
   const file = options.state ?? DEFAULT_STATE_PATH;
-  const machine = options.blank
-    ? bootFreshMachine()
-    : resolveObserveMachine({ cwd, bin: options.bin, org: options.org, stage: 'state' }).machine;
+  const sourced = options.blank
+    ? undefined
+    : resolveObserveMachine({
+        cwd,
+        bin: options.bin,
+        nex: options.nex,
+        machine: options.machine,
+        org: options.org,
+        stage: 'state',
+      });
+  const machine =
+    sourced?.machine ??
+    bootFreshMachine(
+      resolveConfig({ cwd, flags: { machine: parseMachineFlag(options.machine) } }).machine,
+    );
+  const border = sourced?.border ?? DEFAULT_BORDER;
   // Keep the user's breakpoints (resetting machine state is not deleting debug config).
-  saveSession(file, { machine, border: DEFAULT_BORDER, debug: loadDebugStore(cwd) }, cwd);
-  return { ok: true, stage: 'state', op: 'reset', file, pc: machine.registers.pc & 0xffff, border: DEFAULT_BORDER };
+  saveSession(file, { machine, border, debug: loadDebugStore(cwd) }, cwd);
+  return { ok: true, stage: 'state', op: 'reset', file, pc: machine.registers.pc & 0xffff, border };
 }
 
 /** `state export --z80 <file>` — export the session machine as a `.z80` v1 snapshot. */
 export function runStateExportZ80(file: string, options: StateCommonOptions = {}): StateEnvelope {
   const cwd = resolve(options.cwd ?? process.cwd());
   const state = sourceSessionState(options, { requireSession: true });
+  if (state.machine.profile === 'zxnext') {
+    throw userError(
+      'state export --z80 cannot export a zxnext session: .z80 snapshots are 48K-only (ADR-0034). Use --nex.',
+      'state',
+    );
+  }
   const bytes = exportZ80Bytes(state.machine, state.border);
   const out = resolve(cwd, file);
   mkdirSync(dirname(out), { recursive: true });
@@ -190,6 +214,12 @@ export function runStateExportZ80(file: string, options: StateCommonOptions = {}
 export function runStateExportTap(file: string, options: StateCommonOptions = {}): StateEnvelope {
   const cwd = resolve(options.cwd ?? process.cwd());
   const state = sourceSessionState(options, { requireSession: true });
+  if (state.machine.profile === 'zxnext') {
+    throw userError(
+      'state export --tap cannot export a zxnext session: .tap is a 48K image format (ADR-0034). Use --nex.',
+      'state',
+    );
+  }
   const ram = state.machine.memory.slice(0x4000, 0x10000);
   const bytes = tapImageBytes({ bytes: ram, loadAddress: 0x4000, name: tapeNameFromFile(file) });
   writeExport(cwd, file, bytes);
@@ -204,9 +234,46 @@ export function runStateExportTap(file: string, options: StateCommonOptions = {}
 export function runStateExportScr(file: string, options: StateCommonOptions = {}): StateEnvelope {
   const cwd = resolve(options.cwd ?? process.cwd());
   const state = sourceSessionState(options, { requireSession: true });
+  if (state.machine.profile === 'zxnext') {
+    throw userError(
+      'state export --scr cannot export a zxnext session: .scr is a 48K screen image (ADR-0034). Use --nex.',
+      'state',
+    );
+  }
   const bytes = scrImageBytes(state.machine);
   writeExport(cwd, file, bytes);
   return { ok: true, stage: 'state', op: 'export', file, format: 'scr', bytes: bytes.length };
+}
+
+/**
+ * `state export --nex <file>` — export a zxnext session as a .nex V1.2 image: every
+ * non-zero 16K bank, PC/SP/border, entry bank 0 (ADR-0034).
+ */
+export function runStateExportNex(file: string, options: StateCommonOptions = {}): StateEnvelope {
+  const cwd = resolve(options.cwd ?? process.cwd());
+  const state = sourceSessionState(options, { requireSession: true });
+  if (state.machine.profile !== 'zxnext') {
+    throw userError(
+      'state export --nex requires a zxnext session (use --machine zxnext or a .nex source)',
+      'state',
+    );
+  }
+  const next = state.machine as unknown as NextMachine;
+  const banks: { bank: number; data: Uint8Array }[] = [];
+  for (let bank = 0; bank < NEXT_BANK_COUNT; bank += 1) {
+    const data = next.bankBytes(bank);
+    if (data.some((byte) => byte !== 0)) banks.push({ bank, data });
+  }
+  const bytes = writeNex({
+    banks,
+    pc: next.registers.pc & 0xffff,
+    sp: next.registers.sp & 0xffff,
+    border: state.border & 0x07,
+    entryBank: 0,
+    ramRequired: 1,
+  });
+  writeExport(cwd, file, bytes);
+  return { ok: true, stage: 'state', op: 'export', file, format: 'nex', bytes: bytes.length };
 }
 
 /** Dispatch `state export --<kind> <file>` to the matching exporter (Slice 8a). */
@@ -216,6 +283,8 @@ function runStateExport(
   options: StateCommonOptions,
 ): StateEnvelope {
   switch (kind) {
+    case 'nex':
+      return runStateExportNex(file, options);
     case 'z80':
       return runStateExportZ80(file, options);
     case 'tap':
@@ -298,6 +367,8 @@ export function stateCommand(context: CommandContext): StateEnvelope {
     cwd,
     state: options.state as string | undefined,
     bin: options.bin as string | undefined,
+    nex: options.nex as string | undefined,
+    machine: options.machine as string | undefined,
     org: options.org as string | undefined,
   };
 
@@ -319,6 +390,7 @@ export function stateCommand(context: CommandContext): StateEnvelope {
       // SAME session machine via the real Slice-8a emitter. The `.z80` version split is
       // intentional: state export = v1 (here), `build --z80` = the core's v3 (W4-GAP-02).
       const request: FormatRequest = {
+        nex: options.nex as string | undefined,
         z80: options.z80 as string | undefined,
         tap: options.tap as string | undefined,
         scr: options.scr as string | undefined,
@@ -326,7 +398,7 @@ export function stateCommand(context: CommandContext): StateEnvelope {
       const requested = requestedFormats(request);
       if (requested.length === 0) {
         throw userError(
-          'state export requires a format target, e.g. `state export --z80 <file>` (or --tap/--scr)',
+          'state export requires a format target, e.g. `state export --nex <file>` or `--z80/--tap/--scr <file>`',
           'state',
         );
       }
@@ -354,6 +426,8 @@ export function configureStateCommand(command: Command): void {
     .argument('[args...]', '`save [file]`, `load <file>`, `reset`, or `export --z80 <file>`')
     .option('--state <file>', 'session file to source/target (default .zxs/state.zxstate)')
     .option('--bin <file>', 'source a raw binary at --org when there is no session yet')
+    .option('--nex <file>', 'source a Next .nex program (needs --machine zxnext) or export target for `state export`')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--org <addr>', 'load origin for --bin (default 0x8000)')
     .option('--blank', 'reset to a clean-ROM boot with nothing loaded (reset only)')
     .option('--z80 <file>', 'export target for `state export` (a .z80 v1 snapshot)')

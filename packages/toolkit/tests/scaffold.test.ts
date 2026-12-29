@@ -115,6 +115,61 @@ describe('runNew — scaffolds a verify-passing, playable project (CLI-PROD-NEW-
     expect(v.run?.status).toBe('ok');
     expect(v.tests?.failed).toBe(0);
   });
+
+  it('--template next emits a Z80N/Next project that verifies green', () => {
+    const env = runNew({ name: 'nextdemo', cwd: dir, template: 'next' });
+    expect(env.template).toBe('next');
+    expect(env.files).toContain('zx.config.json');
+    expect(env.files).toContain('src/main.asm');
+    expect(env.files).toContain('tests/smoke.test.json');
+    expect(env.files).not.toContain('lib/screen.asm');
+    const proj = join(dir, 'nextdemo');
+    const config = JSON.parse(readFileSync(join(proj, 'zx.config.json'), 'utf8'));
+    expect(config).toMatchObject({ template: 'next', machine: 'zxnext' });
+    const main = readFileSync(join(proj, 'src', 'main.asm'), 'utf8');
+    expect(main).toContain('nextreg');
+    expect(main).toContain('swapnib');
+    expect(main).toContain('mirror');
+    expect(main).toContain('nextdemo');
+    const playbook = readFileSync(join(proj, 'AGENTS.md'), 'utf8');
+    expect(playbook).toContain('ZX Spectrum Next');
+    expect(playbook).toContain('nextdemo');
+
+    const v = runVerify({ cwd: proj });
+    expect(v.ok).toBe(true);
+    expect(v.run?.status).toBe('ok');
+    expect(v.tests?.ok).toBe(true);
+    expect(v.tests?.failed).toBe(0);
+  });
+});
+
+describe('new/init --machine zxnext', () => {
+  it('--machine zxnext selects the Next template; conflicting combinations fail loud', () => {
+    const env = runNew({ name: 'byflag', cwd: dir, machine: 'zxnext' });
+    expect(env.template).toBe('next');
+    const config = JSON.parse(readFileSync(join(dir, 'byflag', 'zx.config.json'), 'utf8'));
+    expect(config.machine).toBe('zxnext');
+
+    expect(() => runNew({ name: 'bad1', cwd: dir, template: 'next', machine: '48k' })).toThrowError(
+      /requires the zxnext machine profile/,
+    );
+    expect(() => runNew({ name: 'bad2', cwd: dir, template: 'game', machine: 'zxnext' })).toThrowError(
+      /use --template next/,
+    );
+  });
+
+  it('init --machine zxnext writes a Next config and a green Next smoke suite', () => {
+    const env = runInit({ cwd: dir, machine: 'zxnext' });
+    expect(env.ok).toBe(true);
+    const config = JSON.parse(readFileSync(join(dir, 'zx.config.json'), 'utf8'));
+    expect(config.machine).toBe('zxnext');
+    const smoke = JSON.parse(readFileSync(join(dir, 'tests', 'smoke.test.json'), 'utf8'));
+    expect(smoke.machine).toBe('zxnext');
+    const suite = runTestSuite('tests', dir);
+    expect(suite.ok).toBe(true);
+    expect(suite.total).toBe(1);
+    expect(suite.failed).toBe(0);
+  });
 });
 
 describe('runNew — failure cases (CLI-PROD-OUT-NEW-001 → exit 1)', () => {
@@ -297,6 +352,23 @@ describe('zxs new / verify / clean — CLI end-to-end', () => {
     expect(env3).toMatchObject({ ok: true, stage: 'clean' });
     expect(env3.removed).toContain('.zxs');
     expect(env3.removed).toContain('build');
+  });
+
+  it('new --template next and init --machine zxnext parse through the CLI', async () => {
+    const cap1 = capture();
+    const code1 = await cliInDir(dir, ['new', 'nxt', '--template', 'next', '--json'], cap1.streams);
+    expect(code1).toBe(ExitCode.OK);
+    const env1 = JSON.parse(cap1.out().trim());
+    expect(env1).toMatchObject({ ok: true, stage: 'new', template: 'next' });
+    expect(JSON.parse(readFileSync(join(dir, 'nxt', 'zx.config.json'), 'utf8')).machine).toBe('zxnext');
+
+    const initDir = join(dir, 'existing-next');
+    mkdirSync(initDir);
+    const cap2 = capture();
+    const code2 = await cliInDir(initDir, ['init', '--machine', 'zxnext', '--json'], cap2.streams);
+    expect(code2).toBe(ExitCode.OK);
+    expect(JSON.parse(cap2.out().trim())).toMatchObject({ ok: true, stage: 'init' });
+    expect(JSON.parse(readFileSync(join(initDir, 'zx.config.json'), 'utf8')).machine).toBe('zxnext');
   });
 
   it('new <existing> --json exits 1 (USER_ERROR)', async () => {

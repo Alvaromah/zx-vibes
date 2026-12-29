@@ -22,12 +22,18 @@ export const TEMPLATE_SOURCES = {
   LIB_KEYS_ASM: 'starters/game/lib/keys.asm',
   GAME_MAIN_ASM: 'starters/game/src/main.asm',
   PLATFORMER_MAIN_ASM: 'starters/platformer/src/main.asm',
+  NEXT_MAIN_ASM: 'starters/next/src/main.asm',
   GAME_SMOKE_TEST_JSON: 'starters/game/tests/smoke.test.json',
   PLATFORMER_SMOKE_TEST_JSON: 'starters/platformer/tests/smoke.test.json',
+  NEXT_SMOKE_TEST_JSON: 'starters/next/tests/smoke.test.json',
+  NEXT_PLAYBOOK: 'starters/next/AGENT_PLAYBOOK.md',
 };
 
 /** Where the generated module is written. */
 export const TEMPLATES_OUT = path.join(repoRoot, 'packages/toolkit/src/scaffold/templates.ts');
+
+/** Sources embedded as JSON strings instead of raw template literals (markdown uses backticks). */
+const JSON_STRING_SOURCES = new Set(['NEXT_PLAYBOOK']);
 
 const HEADER = `// packages/toolkit/src/scaffold/templates.ts — GENERATED, DO NOT EDIT BY HAND.
 //
@@ -50,6 +56,10 @@ export function renderTemplatesModule() {
   let body = '';
   for (const [name, rel] of Object.entries(TEMPLATE_SOURCES)) {
     const raw = readFileSync(path.join(repoRoot, rel), 'utf8').replace(/\r\n/g, '\n');
+    if (JSON_STRING_SOURCES.has(name)) {
+      body += `export const ${name} = ${JSON.stringify(raw)};\n\n`;
+      continue;
+    }
     if (raw.includes('`') || raw.includes('${') || raw.includes('\\')) {
       throw new Error(`${rel} contains a backtick, \${, or backslash — cannot embed as a raw template literal`);
     }

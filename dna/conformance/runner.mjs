@@ -8,6 +8,7 @@ const VALID_TIERS = new Set(["contract", "fidelity", "incidental"]);
 const VALID_PROVENANCE = new Set([
   "hardware",
   "z80-spec",
+  "next-spec",
   "zexall",
   "zexdoc",
   "fuse",

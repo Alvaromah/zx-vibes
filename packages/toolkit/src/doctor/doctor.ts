@@ -31,6 +31,7 @@ import {
 import { assemble } from '@zx-vibes/asm';
 import type { Command } from 'commander';
 import {
+  parseMachineFlag,
   resolveConfig,
   type Assembler,
   type ZxProjectConfig,
@@ -85,6 +86,10 @@ export interface DoctorOptions {
   env?: Record<string, string | undefined> | undefined;
   /** Override the located 48K ROM asset path (tests inject a missing / mis-sized file). */
   romPath?: string | undefined;
+  /** Optional user-supplied 16 KiB Next ROM (--next-rom); not required for direct boot. */
+  nextRomPath?: string | undefined;
+  /** `--machine` override (`48k` | `zxnext`). */
+  machine?: string | undefined;
   /** Override the reported Node version string (tests force < 20). Defaults to `process.versions.node`. */
   nodeVersion?: string | undefined;
   /** Override the `@zx-vibes/asm` importability probe (tests force a failure). */
@@ -306,6 +311,25 @@ function checkRom(romPath: string | undefined): DoctorCheck {
   return { name: 'rom', ok: true, detail: `48K ROM present (${size} bytes)` };
 }
 
+/** The Next-profile ROM check: no ROM is required for direct boot; a supplied one must be 16 KiB. */
+function checkNextRom(nextRomPath: string | undefined): DoctorCheck {
+  if (nextRomPath === undefined) {
+    return {
+      name: 'next-rom',
+      ok: true,
+      detail: 'Next direct boot needs no ROM (optional 16384-byte ROM not supplied)',
+    };
+  }
+  if (!existsSync(nextRomPath)) {
+    return { name: 'next-rom', ok: false, detail: `Next ROM not found at ${nextRomPath}` };
+  }
+  const size = statSync(nextRomPath).size;
+  if (size !== 0x4000) {
+    return { name: 'next-rom', ok: false, detail: `Next ROM is ${size} bytes, expected exactly 16384` };
+  }
+  return { name: 'next-rom', ok: true, detail: `Next ROM present (${size} bytes)` };
+}
+
 /**
  * Run the environment self-check (CLI-PROD-DOCTOR-001). Returns the `doctor`
  * envelope: `{ ok, stage:"doctor", checks:[…] }`. When any check fails the
@@ -318,6 +342,7 @@ export function runDoctor(options: DoctorOptions = {}): DoctorEnvelope {
     cwd,
     ...(options.config !== undefined ? { config: options.config } : {}),
     ...(options.env !== undefined ? { env: options.env } : {}),
+    flags: { machine: parseMachineFlag(options.machine) },
   });
   const assembler: Assembler = resolved.assembler;
 
@@ -345,8 +370,11 @@ export function runDoctor(options: DoctorOptions = {}): DoctorEnvelope {
     });
   }
 
-  // 3) The bundled 48K ROM is present and exactly 16384 bytes (ERR-PROD-ENV-001).
-  checks.push(checkRom(options.romPath));
+  // 3) The ROM asset check: the 48K profile requires the bundled 16384-byte ROM;
+  //    the zxnext direct-boot profile needs none (only an optional --next-rom is checked).
+  checks.push(
+    resolved.machine === 'zxnext' ? checkNextRom(options.nextRomPath) : checkRom(options.romPath),
+  );
 
   // Detect ambiguous or incomplete zxs installations. Windows npm generates
   // three shims for one install; checkZxsPath groups them by canonical root.
@@ -388,15 +416,23 @@ export function runDoctor(options: DoctorOptions = {}): DoctorEnvelope {
   return { ok: true, stage: 'doctor', checks };
 }
 
+interface DoctorCliOptions {
+  machine?: string;
+  nextRom?: string;
+}
+
 /** The `doctor` command handler: maps the CLI context onto {@link runDoctor}. */
-export function doctorCommand(_context: CommandContext): DoctorEnvelope {
-  return runDoctor({ cwd: process.cwd() });
+export function doctorCommand(context: CommandContext): DoctorEnvelope {
+  const options = context.options as DoctorCliOptions;
+  return runDoctor({ cwd: process.cwd(), machine: options.machine, nextRomPath: options.nextRom });
 }
 
 /** Declare the `doctor` command's flags (CLI-PROD-DOCTOR-001). */
 export function configureDoctorCommand(command: Command): void {
   command
     .description('Check Node, runtime assets, zxs PATH resolution and the MCP registration; exit 3 on failure')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
+    .option('--next-rom <file>', 'optional 16 KiB Next ROM to verify (zxnext profile)')
     .option('--json', 'emit a single machine-readable JSON envelope');
 }
 

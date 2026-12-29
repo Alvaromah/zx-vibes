@@ -9,6 +9,10 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { Z80_OPCODE_TABLE, type OpcodeByte } from './generated/z80-opcodes-table.js';
+import { Z80N_OPCODE_TABLE } from './generated/z80n-opcodes-table.js';
+
+/** The instruction-set profile an assembly targets (ADR-0033). */
+export type AsmTarget = 'z80' | 'z80n';
 
 export interface Diagnostic {
   file: string;
@@ -24,6 +28,8 @@ export interface AssembleOptions {
   cwd?: string;
   includePaths?: string[];
   defines?: Record<string, string | number | boolean>;
+  /** Instruction set: 'z80' (default, classic ED NONI) or 'z80n' (ZX Next Z80N, ADR-0033). */
+  target?: AsmTarget;
   /**
    * When true, INCLUDE/INCBIN/INSERT may only read files inside the sandbox
    * roots (cwd + includePaths). Off by default to preserve existing behavior;
@@ -116,6 +122,8 @@ interface EvalContext {
   warnings: Diagnostic[];
   loc: SourceLine;
   strict: boolean;
+  /** Instruction-set profile for table encoding (default 'z80'). */
+  target?: AsmTarget;
   /** Sandbox config for INCBIN/INSERT; absent = unrestricted (default). */
   sandbox?: boolean;
   roots?: string[];
@@ -291,6 +299,8 @@ const INDEX_HALF_REGS = new Map<string, { code: number; prefix: 0xdd | 0xfd }>([
 export function assemble(source: string, opts: AssembleOptions = {}): AssembleResult {
   // `entryPath` is relative to `opts.cwd`, as in assembleFile; in-memory source resolves
   // its quoted INCLUDE/INCBIN paths against `opts.cwd` (see includeBaseDir).
+  const targetError = validateTarget(opts.target);
+  if (targetError) return emptyResult([targetError]);
   const file = opts.entryPath ? resolve(resolve(opts.cwd ?? process.cwd()), opts.entryPath) : MEMORY_FILE;
   const lines = source.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
   const sourceLines = lines.map((text, i) => ({ file, line: i + 1, text }));
@@ -306,6 +316,8 @@ export function assemble(source: string, opts: AssembleOptions = {}): AssembleRe
 }
 
 export function assembleFile(entry: string, opts: AssembleOptions = {}): AssembleResult {
+  const targetError = validateTarget(opts.target);
+  if (targetError) return emptyResult([targetError]);
   const defineErrors = validateDefines(opts.defines ?? {});
   if (defineErrors.length > 0) return emptyResult(defineErrors);
   const diagnostics: Diagnostic[] = [];
@@ -418,6 +430,7 @@ function assembleLines(sourceLines: SourceLine[], opts: AssembleOptions): Assemb
       warnings,
       loc: line.loc,
       strict: true,
+      target: opts.target ?? 'z80',
       sandbox,
       roots,
     };
@@ -553,6 +566,7 @@ function computeLayout(sourceLines: SourceLine[], opts: AssembleOptions): Layout
         warnings: finalPass ? warnings : [],
         loc: line.loc,
         strict: finalPass,
+        target: opts.target ?? 'z80',
         sandbox,
         roots,
       };
@@ -1387,6 +1401,17 @@ function parseIncludeTarget(text: string): IncludeTarget | undefined {
 /** The `file` of source lines given to `assemble()` as a string rather than read from disk. */
 const MEMORY_FILE = '<memory>';
 
+/** Validate the optional target at runtime (JS/CLI callers may pass anything). */
+function validateTarget(target: string | undefined): Diagnostic | undefined {
+  if (target === undefined || target === 'z80' || target === 'z80n') return undefined;
+  return {
+    file: '<options>',
+    line: 1,
+    severity: 'error',
+    message: `Unknown target '${target}' (expected z80 or z80n)`,
+  };
+}
+
 /** The directory a quoted INCLUDE/INCBIN path is relative to: the including file's, or `cwd` for in-memory source. */
 function includeBaseDir(loc: SourceLine, cwd: string): string {
   return loc.file === MEMORY_FILE ? cwd : dirname(loc.file);
@@ -2011,9 +2036,9 @@ function tableSyntaxKey(syntax: string): string {
 }
 
 // Canonical syntax (no parameter slot) -> literal opcode bytes.
-const LITERAL_OPCODE_BYTES: ReadonlyMap<string, readonly number[]> = (() => {
+function buildLiteralIndex(entries: readonly (typeof Z80_OPCODE_TABLE)[number][]): ReadonlyMap<string, readonly number[]> {
   const index = new Map<string, readonly number[]>();
-  for (const entry of Z80_OPCODE_TABLE) {
+  for (const entry of entries) {
     const values: number[] = [];
     let hasSlot = false;
     for (const byte of entry.bytes) {
@@ -2027,7 +2052,10 @@ const LITERAL_OPCODE_BYTES: ReadonlyMap<string, readonly number[]> = (() => {
     index.set(tableSyntaxKey(entry.canonicalSyntax), values);
   }
   return index;
-})();
+}
+
+const LITERAL_OPCODE_BYTES = buildLiteralIndex(Z80_OPCODE_TABLE);
+const Z80N_LITERAL_OPCODE_BYTES = buildLiteralIndex([...Z80_OPCODE_TABLE, ...Z80N_OPCODE_TABLE]);
 
 // --- Slot-bearing rows (C2.2 + C2.3): match a row's slots, fill the template.
 // A canonical operand is either concrete (a register / condition / (HL) / (C) /
@@ -2040,7 +2068,7 @@ const LITERAL_OPCODE_BYTES: ReadonlyMap<string, readonly number[]> = (() => {
 // byte template in positional order.
 type SlotOperand =
   | { readonly slot: 'concrete'; readonly text: string }
-  | { readonly slot: 'imm'; readonly width: 'n' | 'nn'; readonly paren: boolean }
+  | { readonly slot: 'imm'; readonly width: 'n' | 'nn'; readonly paren: boolean; readonly key: 'imm' | 'imm2' }
   | { readonly slot: 'rel' }
   | { readonly slot: 'index'; readonly reg: 'IX' | 'IY' };
 
@@ -2050,10 +2078,11 @@ interface SlotRow {
 }
 
 function parseSlotOperand(text: string): SlotOperand {
-  if (text === 'n') return { slot: 'imm', width: 'n', paren: false };
-  if (text === 'nn') return { slot: 'imm', width: 'nn', paren: false };
-  if (text === '(n)') return { slot: 'imm', width: 'n', paren: true };
-  if (text === '(nn)') return { slot: 'imm', width: 'nn', paren: true };
+  if (text === 'n') return { slot: 'imm', width: 'n', paren: false, key: 'imm' };
+  if (text === 'nn') return { slot: 'imm', width: 'nn', paren: false, key: 'imm' };
+  if (text === '(n)') return { slot: 'imm', width: 'n', paren: true, key: 'imm' };
+  if (text === '(nn)') return { slot: 'imm', width: 'nn', paren: true, key: 'imm' };
+  if (text === 'm') return { slot: 'imm', width: 'n', paren: false, key: 'imm2' };
   if (text === 'e') return { slot: 'rel' };
   if (text === '(IX+d)') return { slot: 'index', reg: 'IX' };
   if (text === '(IY+d)') return { slot: 'index', reg: 'IY' };
@@ -2063,9 +2092,9 @@ function parseSlotOperand(text: string): SlotOperand {
 // Mnemonic -> every slot-bearing row for that mnemonic. Slot tokens are
 // case-sensitive lowercase in the canonical syntax (register `E` is not slot `e`),
 // so the raw operand text — not the upper-cased key — is parsed for slot detection.
-const SLOT_OPCODE_ROWS: ReadonlyMap<string, readonly SlotRow[]> = (() => {
+function buildSlotRows(entries: readonly (typeof Z80_OPCODE_TABLE)[number][]): ReadonlyMap<string, readonly SlotRow[]> {
   const byMnemonic = new Map<string, SlotRow[]>();
-  for (const entry of Z80_OPCODE_TABLE) {
+  for (const entry of entries) {
     const hasSlot = entry.bytes.some((byte) => 'parameter' in byte);
     if (!hasSlot) continue; // literal row -> C2.1
     const space = entry.canonicalSyntax.indexOf(' ');
@@ -2077,7 +2106,10 @@ const SLOT_OPCODE_ROWS: ReadonlyMap<string, readonly SlotRow[]> = (() => {
     byMnemonic.set(mnemonic, rows);
   }
   return byMnemonic;
-})();
+}
+
+const SLOT_OPCODE_ROWS = buildSlotRows(Z80_OPCODE_TABLE);
+const Z80N_SLOT_OPCODE_ROWS = buildSlotRows([...Z80_OPCODE_TABLE, ...Z80N_OPCODE_TABLE]);
 
 // A bare immediate slot (n/nn) or relative target (e) accepts only a plain
 // expression — never a parenthesised memory operand, a register, or an
@@ -2090,6 +2122,7 @@ function isImmediateOperand(text: string): boolean {
 // The expression captured for each slot family of a single matched row.
 interface SlotValues {
   imm?: string;
+  imm2?: string;
   rel?: string;
   disp?: string;
 }
@@ -2112,12 +2145,14 @@ function fillSlotBytes(bytes: readonly OpcodeByte[], values: SlotValues, ctx: Ev
   const params = bytes.filter((byte) => 'parameter' in byte).map((byte) => byte.parameter);
   const pair = params.includes('nn-low') ? word(values.imm!, ctx) : undefined;
   const byteValue = params.includes('n') ? u8(values.imm!, ctx) : 0;
+  const secondByteValue = params.includes('m') ? u8(values.imm2!, ctx) : 0;
   const dispValue = params.includes('d') ? evalDisp(values.disp!, ctx) : 0;
   const relValue = params.includes('e') ? relativeByte(values.rel!, ctx) : 0;
   const out: number[] = [];
   for (const byte of bytes) {
     if (!('parameter' in byte)) out.push(byte.value);
     else if (byte.parameter === 'n') out.push(byteValue);
+    else if (byte.parameter === 'm') out.push(secondByteValue);
     else if (byte.parameter === 'nn-low') out.push(pair![0]!);
     else if (byte.parameter === 'nn-high') out.push(pair![1]!);
     else if (byte.parameter === 'd') out.push(dispValue);
@@ -2126,8 +2161,13 @@ function fillSlotBytes(bytes: readonly OpcodeByte[], values: SlotValues, ctx: Ev
   return out;
 }
 
-function encodeSlotFromTable(op: string, args: string[], ctx: EvalContext): number[] | undefined {
-  const rows = SLOT_OPCODE_ROWS.get(upper(op));
+function encodeSlotFromTable(
+  op: string,
+  args: string[],
+  ctx: EvalContext,
+  table: ReadonlyMap<string, readonly SlotRow[]> = SLOT_OPCODE_ROWS,
+): number[] | undefined {
+  const rows = table.get(upper(op));
   if (!rows) return undefined;
   for (const row of rows) {
     if (row.operands.length !== args.length) continue;
@@ -2146,9 +2186,9 @@ function encodeSlotFromTable(op: string, args: string[], ctx: EvalContext): numb
             // I/O ports ((n)) accept round parens only; square brackets are an
             // address-only convenience (sjasmplus rejects [port] I/O syntax).
             if (!mem || mem.kind !== 'ABS' || (template.width === 'n' && mem.bracket)) matched = false;
-            else values.imm = mem.expr;
+            else values[template.key] = mem.expr;
           } else if (isImmediateOperand(arg)) {
-            values.imm = arg;
+            values[template.key] = arg;
           } else {
             matched = false;
           }
@@ -2172,10 +2212,21 @@ function encodeSlotFromTable(op: string, args: string[], ctx: EvalContext): numb
 }
 
 function encodeFromTable(op: string, args: string[], ctx: EvalContext): number[] | undefined {
-  const key = args.length === 0 ? upper(op) : `${upper(op)} ${args.map((arg) => upper(arg)).join(',')}`;
-  const literal = LITERAL_OPCODE_BYTES.get(key);
+  const z80n = ctx.target === 'z80n';
+  let key: string;
+  if (args.length === 0) {
+    let name = upper(op);
+    // Z80N accepts the short forms for the two instructions whose only operand is
+    // fixed (MIRROR A, MUL D,E); canonical syntax stays explicit.
+    if (z80n && name === 'MIRROR') name = 'MIRROR A';
+    if (z80n && name === 'MUL') name = 'MUL D,E';
+    key = name;
+  } else {
+    key = `${upper(op)} ${args.map((arg) => upper(arg)).join(',')}`;
+  }
+  const literal = (z80n ? Z80N_LITERAL_OPCODE_BYTES : LITERAL_OPCODE_BYTES).get(key);
   if (literal) return [...literal];
-  return encodeSlotFromTable(op, args, ctx);
+  return z80n ? encodeSlotFromTable(op, args, ctx, Z80N_SLOT_OPCODE_ROWS) : encodeSlotFromTable(op, args, ctx);
 }
 
 function encodeInstruction(op: string, argsText: string, ctx: EvalContext): number[] | undefined {

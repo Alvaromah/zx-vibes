@@ -19,7 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
-import { resolveConfig } from '../config/config.js';
+import { parseMachineFlag, resolveConfig, type MachineProfile } from '../config/config.js';
 import { userError } from '../output/envelope.js';
 import { parseAddress } from '../util/address.js';
 import { buildProject, type BuildDiagnostic } from '../build/build.js';
@@ -35,7 +35,9 @@ export interface PreviewProgram {
   /** The requested preview mode. */
   mode: 'project' | 'blank' | 'file';
   /** The player-side load strategy. `blank` carries no bytes. */
-  kind: 'blank' | 'bin' | 'z80' | 'tap' | 'tzx';
+  kind: 'blank' | 'bin' | 'nex' | 'z80' | 'tap' | 'tzx';
+  /** Machine profile the player boots (48k or zxnext, ADR-0034). */
+  profile: MachineProfile;
   /** The program bytes (empty for `blank`): the built `.bin`, or the `<file>` image bytes. */
   bytes: Uint8Array;
   /** Load origin for a raw `bin` image (its first ORG, else the configured `org`); 0 otherwise. */
@@ -48,6 +50,7 @@ export interface PreviewProgram {
 export interface PreviewProgramMeta {
   mode: PreviewProgram['mode'];
   kind: PreviewProgram['kind'];
+  profile: MachineProfile;
   org: number;
   label: string;
   byteLength: number;
@@ -58,6 +61,7 @@ export function programMeta(program: PreviewProgram): PreviewProgramMeta {
   return {
     mode: program.mode,
     kind: program.kind,
+    profile: program.profile,
     org: program.org,
     label: program.label,
     byteLength: program.bytes.length,
@@ -69,8 +73,10 @@ export interface ResolveProgramOptions {
   cwd?: string | undefined;
   /** `--blank` mode. */
   blank?: boolean | undefined;
-  /** `<file>` positional (a `.z80`/`.tap`/`.tzx` image). */
+  /** `<file>` positional (a `.z80`/`.tap`/`.tzx`/`.nex` image). */
   file?: string | undefined;
+  /** `--machine` override (`48k` | `zxnext`). */
+  machine?: string | undefined;
 }
 
 /**
@@ -83,20 +89,31 @@ export interface ResolveProgramOptions {
  */
 export function resolvePreviewProgram(options: ResolveProgramOptions = {}): PreviewProgram {
   const cwd = resolve(options.cwd ?? process.cwd());
+  const resolved = resolveConfig({ cwd, flags: { machine: parseMachineFlag(options.machine) } });
 
   if (options.blank) {
-    return { mode: 'blank', kind: 'blank', bytes: new Uint8Array(0), org: 0, label: 'blank 48K' };
+    return {
+      mode: 'blank',
+      kind: 'blank',
+      profile: resolved.machine,
+      bytes: new Uint8Array(0),
+      org: 0,
+      label: resolved.machine === 'zxnext' ? 'blank Next' : 'blank 48K',
+    };
   }
 
   if (options.file !== undefined) {
-    return resolveFileProgram(options.file, cwd);
+    return resolveFileProgram(options.file, cwd, resolved.machine);
   }
 
   // Default mode: build the project, then serve the produced binary where it was assembled
   // to run — its first ORG, else the configured `org` — the one load-origin rule `run`,
   // `verify` and the observe commands share (cli.md CLI-PROD-CONV-ORIGIN-001).
-  const resolved = resolveConfig({ cwd });
-  const { envelope: build, program: built } = buildProject({ cwd, outDir: resolved.outDir });
+  const { envelope: build, program: built } = buildProject({
+    cwd,
+    outDir: resolved.outDir,
+    machine: resolved.machine,
+  });
   if (!build.ok) {
     throw userError(buildFailureMessage(build.errorCount, build.entry, build.errors), 'preview');
   }
@@ -105,6 +122,7 @@ export function resolvePreviewProgram(options: ResolveProgramOptions = {}): Prev
   const program: PreviewProgram = {
     mode: 'project',
     kind: 'bin',
+    profile: resolved.machine,
     bytes: built.bytes,
     org,
     label: `${build.entry} @ 0x${org.toString(16).toUpperCase()}`,
@@ -134,7 +152,7 @@ function buildFailureMessage(errorCount: number, entry: string, errors: readonly
  */
 function checkProgramLoads(program: PreviewProgram, what: string): void {
   try {
-    bootPreviewProgram(program.kind, program.bytes, program.org, loadRom());
+    bootPreviewProgram(program.kind, program.bytes, program.org, loadRom(), program.profile);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw userError(`preview: cannot load ${what}: ${reason}`, 'preview');
@@ -142,9 +160,23 @@ function checkProgramLoads(program: PreviewProgram, what: string): void {
 }
 
 /** Resolve a `<file>` program by its extension (CLI-PROD-PREVIEW-002 `play` mode). */
-function resolveFileProgram(file: string, cwd: string): PreviewProgram {
+function resolveFileProgram(file: string, cwd: string, profile: MachineProfile): PreviewProgram {
   const abs = resolve(cwd, file);
   const ext = extname(file).toLowerCase();
+
+  if (ext === '.nex') {
+    const bytes = readProgramFile(abs);
+    const program: PreviewProgram = {
+      mode: 'file',
+      kind: 'nex',
+      profile: 'zxnext',
+      bytes,
+      org: 0,
+      label: `${file} (nex)`,
+    };
+    checkProgramLoads(program, `"${file}"`);
+    return program;
+  }
 
   if (ext === '.sna') {
     // The tracked gap: `@zx-vibes/machine` ships no `.sna` codec — fail loud, never guess.
@@ -157,9 +189,23 @@ function resolveFileProgram(file: string, cwd: string): PreviewProgram {
   }
 
   if (ext === '.z80' || ext === '.tap' || ext === '.tzx') {
+    if (profile === 'zxnext') {
+      throw userError(
+        `preview of "${file}" is a 48K ${ext} image, but machine profile is zxnext; ` +
+          'use --machine 48k or preview a .nex file',
+        'preview',
+      );
+    }
     const bytes = readProgramFile(abs);
     const kind = ext.slice(1) as 'z80' | 'tap' | 'tzx';
-    const program: PreviewProgram = { mode: 'file', kind, bytes, org: 0, label: `${file} (${kind})` };
+    const program: PreviewProgram = {
+      mode: 'file',
+      kind,
+      profile: '48k',
+      bytes,
+      org: 0,
+      label: `${file} (${kind})`,
+    };
     checkProgramLoads(program, `"${file}"`);
     return program;
   }
@@ -173,6 +219,7 @@ function resolveFileProgram(file: string, cwd: string): PreviewProgram {
     const program: PreviewProgram = {
       mode: 'file',
       kind: 'bin',
+      profile,
       bytes,
       org,
       label: `${file} @ 0x${org.toString(16).toUpperCase()}`,
@@ -183,7 +230,7 @@ function resolveFileProgram(file: string, cwd: string): PreviewProgram {
 
   throw userError(
     `preview: unsupported file type "${ext || file}". Supported: .z80 snapshot, .tap/.tzx tape, ` +
-      '.bin raw image. (.sna is unsupported — no core codec.)',
+      '.nex Next program, .bin raw image. (.sna is unsupported — no core codec.)',
     'preview',
   );
 }

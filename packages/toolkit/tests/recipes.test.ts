@@ -48,6 +48,25 @@ describe('knowledge-pack recipes (KP-PROD-SOURCE-RECIPES-001 / KP-PROD-AC-GROW-0
     const names = recipeNames();
     expect(names).toContain('scroll-row-left');
     expect(names).toContain('tile-collision');
+    expect(names).toContain('next-copper-split');
+  });
+
+  it('ships the Next profile reference and skill (ADR-0038)', () => {
+    const paths = PACK_FILES.map((file) => file.path);
+    for (const path of [
+      'reference/z80n-opcodes.md',
+      'reference/nex-format.md',
+      'reference/next-machine.md',
+      'reference/next-video.md',
+      'reference/next-advanced-video.md',
+      'reference/next-audio.md',
+      'skills/next-profile.md',
+    ]) {
+      expect(paths).toContain(path);
+    }
+    const skill = PACK_FILES.find((file) => file.path === 'skills/next-profile.md');
+    expect(skill?.content).toContain('../reference/next-audio.md');
+    expect(skill?.content).toContain('recipes/next-copper-split');
   });
 
   it('every recipe is a README + demo + proof triple', () => {

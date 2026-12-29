@@ -20,6 +20,8 @@ import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { assembleFile, writeAssemblyOutputs, type Diagnostic } from '@zx-vibes/asm';
 import type { Command } from 'commander';
 import {
+  assemblerTargetFor,
+  parseMachineFlag,
   resolveConfig,
   requireEntry,
   type ZxProjectConfig,
@@ -96,7 +98,9 @@ export interface BuildOptions {
   outDir?: string | undefined;
   /** `--assembler` override (escape hatch). */
   assembler?: string | undefined;
-  /** Requested loadable outputs (`--tap`/`--scr`/`--z80`). */
+  /** `--machine` override (`48k` | `zxnext`). */
+  machine?: string | undefined;
+  /** Requested loadable outputs (`--nex`/`--tap`/`--scr`/`--z80`). */
   formats?: FormatRequest | undefined;
   /** Pre-loaded project config (else loaded from `cwd`). */
   config?: ZxProjectConfig | undefined;
@@ -155,6 +159,7 @@ export function buildProject(options: BuildOptions = {}): {
       entry: options.entry,
       outDir: options.outDir,
       assembler: options.assembler,
+      machine: parseMachineFlag(options.machine),
     },
   });
   const entry = requireEntry(resolved); // CFG-PROD-ERR-002 → USER_ERROR (stage "build")
@@ -169,6 +174,22 @@ export function buildProject(options: BuildOptions = {}): {
       `Loadable format output is not implemented yet: ${unsupported
         .map((kind) => `--${kind}`)
         .join(', ')} (planned for the formats slice)`,
+      'build',
+    );
+  }
+  // Output formats are profile-scoped (ADR-0034): .nex is the Next program format;
+  // .tap/.scr/.z80 are 48K loading/snapshot formats.
+  if (resolved.machine !== 'zxnext' && wanted.includes('nex')) {
+    throw userError(
+      '--nex requires the zxnext machine profile: pass --machine zxnext or set "machine": "zxnext" in zx.config.json',
+      'build',
+    );
+  }
+  const legacyFormats = wanted.filter((kind) => kind === 'tap' || kind === 'scr' || kind === 'z80');
+  if (resolved.machine === 'zxnext' && legacyFormats.length > 0) {
+    throw userError(
+      `--${legacyFormats.join('/--')} are 48K output formats and cannot target machine zxnext; ` +
+        'use --nex for a Next program (or --machine 48k)',
       'build',
     );
   }
@@ -205,7 +226,11 @@ export function buildProject(options: BuildOptions = {}): {
 
   // The embedded `@zx-vibes/asm` is the sole assembler (ADR-0027 D3). Sandbox is
   // always on (CLI-PROD-BUILD-002).
-  const result = assembleFile(entry, { cwd, sandbox: true });
+  const result = assembleFile(entry, {
+    cwd,
+    sandbox: true,
+    target: assemblerTargetFor(resolved.machine),
+  });
   const durationMs = Date.now() - start;
 
   const errors = result.errors.map((d) => toBuildDiagnostic(d, cwd));
@@ -244,6 +269,7 @@ export function buildProject(options: BuildOptions = {}): {
     binPath: files.bin ?? '',
     result,
     loadOrigin,
+    machine: resolved.machine,
   });
 
   const artifacts = [
@@ -303,6 +329,8 @@ export function configureBuildCommand(command: Command): void {
     .argument('[file]', 'entry .asm file (defaults to config "entry")')
     .option('--out-dir <dir>', 'output directory for .bin/.sld (default "build")')
     .option('--assembler <name>', 'assembler backend (escape hatch; default builtin)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
+    .option('--nex [path]', 'also emit a ZX Spectrum Next .nex image (requires --machine zxnext)')
     .option('--tap [path]', 'also emit a loadable .tap (beside the .bin unless a path is given)')
     .option('--scr [path]', 'also emit a .scr screen image (beside the .bin unless a path is given)')
     .option('--z80 [path]', 'also emit a .z80 snapshot (beside the .bin unless a path is given)')
@@ -314,6 +342,7 @@ export function buildCommand(context: CommandContext): BuildEnvelope {
   const options = context.options;
   const file = context.args[0];
   const formats: FormatRequest = {
+    nex: options.nex as string | boolean | undefined,
     tap: options.tap as string | boolean | undefined,
     scr: options.scr as string | boolean | undefined,
     z80: options.z80 as string | boolean | undefined,
@@ -322,6 +351,7 @@ export function buildCommand(context: CommandContext): BuildEnvelope {
     entry: file,
     outDir: options.outDir as string | undefined,
     assembler: options.assembler as string | undefined,
+    machine: options.machine as string | undefined,
     formats,
   });
 }

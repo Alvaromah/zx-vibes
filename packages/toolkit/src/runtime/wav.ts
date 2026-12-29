@@ -79,15 +79,29 @@ export function renderBeeperPcm(
 
 /** Wrap a 16-bit signed mono PCM sample array in a canonical RIFF/WAVE (PCM) container. */
 export function encodeWav(pcm: Int16Array, sampleRate: number = DEFAULT_SAMPLE_RATE): Buffer {
-  const channels = 1;
+  return encodeWavChannels(pcm, 1, sampleRate);
+}
+
+/**
+ * Wrap interleaved 16-bit signed stereo PCM in a canonical RIFF/WAVE (PCM)
+ * container (Next `run --wav`, ADR-0037).
+ */
+export function encodeStereoWav(
+  pcm: Int16Array,
+  sampleRate: number = DEFAULT_SAMPLE_RATE,
+): Buffer {
+  return encodeWavChannels(pcm, 2, sampleRate);
+}
+
+function encodeWavChannels(pcm: Int16Array, channels: 1 | 2, sampleRate: number): Buffer {
   const bitsPerSample = 16;
   const blockAlign = channels * (bitsPerSample / 8);
   const byteRate = sampleRate * blockAlign;
-  const dataBytes = pcm.length * (bitsPerSample / 8);
-  const buffer = Buffer.alloc(44 + dataBytes);
+  const samples = pcm.length;
+  const buffer = Buffer.alloc(44 + samples * 2);
 
   buffer.write('RIFF', 0, 'ascii');
-  buffer.writeUInt32LE(36 + dataBytes, 4); // RIFF chunk size
+  buffer.writeUInt32LE(36 + samples * 2, 4); // RIFF chunk size
   buffer.write('WAVE', 8, 'ascii');
   buffer.write('fmt ', 12, 'ascii');
   buffer.writeUInt32LE(16, 16); // fmt chunk size (PCM)
@@ -98,8 +112,8 @@ export function encodeWav(pcm: Int16Array, sampleRate: number = DEFAULT_SAMPLE_R
   buffer.writeUInt16LE(blockAlign, 32);
   buffer.writeUInt16LE(bitsPerSample, 34);
   buffer.write('data', 36, 'ascii');
-  buffer.writeUInt32LE(dataBytes, 40);
-  for (let i = 0; i < pcm.length; i += 1) buffer.writeInt16LE(pcm[i]!, 44 + i * 2);
+  buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i += 1) buffer.writeInt16LE(pcm[i]!, 44 + i * 2);
   return buffer;
 }
 

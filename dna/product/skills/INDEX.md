@@ -1,6 +1,6 @@
 # zx-vibes skills — hub
 
-Per-technique guides for building ZX Spectrum 48K games with the `zxs` toolkit.
+Per-technique guides for building ZX Spectrum 48K and Next programs with the `zxs` toolkit.
 Each skill says **when/why** to apply a technique and points at the `reference/`
 doc that carries the hardware truth and, where one exists, the CI-tested recipe
 under `recipes/` you can copy from. One rule governs everything:
@@ -15,6 +15,7 @@ under `recipes/` you can copy from. One rule governs everything:
 | [interrupts-im1-im2.md](interrupts-im1-im2.md) | choosing the frame heartbeat: ROM IM 1 vs your own IM 2 handler |
 | [collision.md](collision.md) | actors must stand on platforms, hit walls, or pick things up |
 | [scrolling.md](scrolling.md) | anything on screen has to move sideways/vertically as a block |
+| [next-profile.md](next-profile.md) | the target is a ZX Spectrum Next (`--machine zxnext`): Z80N, NextRegs/MMU, copper/raster, AY/DAC/DMA, `.nex` and stereo WAV |
 
 Ground truth for the hardware lives in `../reference/` (generated from the
 toolkit's conformance-gated DNA — trust it over folklore):
@@ -29,4 +30,10 @@ toolkit's conformance-gated DNA — trust it over folklore):
 [file-formats.md](../reference/file-formats.md) ·
 [tape-loading.md](../reference/tape-loading.md) ·
 [peripherals.md](../reference/peripherals.md) ·
-[raster-border.md](../reference/raster-border.md)
+[raster-border.md](../reference/raster-border.md) ·
+[next-machine.md](../reference/next-machine.md) ·
+[next-video.md](../reference/next-video.md) ·
+[next-advanced-video.md](../reference/next-advanced-video.md) ·
+[next-audio.md](../reference/next-audio.md) ·
+[nex-format.md](../reference/nex-format.md) ·
+[z80n-opcodes.md](../reference/z80n-opcodes.md)
