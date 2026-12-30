@@ -33,13 +33,13 @@ const PROTOCOL_VERSION = '2025-06-18';
 
 const EXPECTED_TOOLS = ['zx_build', 'zx_run', 'zx_screen', 'zx_inspect', 'zx_debug', 'zx_keys', 'zx_state'];
 const EXPECTED_SCHEMA = {
-  zx_build: ['entry', 'outDir', 'assembler'],
-  zx_run: ['bin', 'org', 'pc', 'sna', 'z80', 'tap', 'fresh', 'frames', 'untilPc', 'keys', 'detectHangs'],
+  zx_build: ['entry', 'outDir', 'assembler', 'machine'],
+  zx_run: ['bin', 'nex', 'machine', 'org', 'pc', 'sna', 'z80', 'tap', 'fresh', 'frames', 'untilPc', 'keys', 'detectHangs'],
   zx_screen: ['scale'],
   zx_inspect: ['memAddr', 'memLen'],
   zx_debug: ['action', 'spec', 'id', 'type', 'range', 'count', 'frames'],
   zx_keys: ['keys', 'typeText', 'extraFrames'],
-  zx_state: ['action', 'file', 'blank'],
+  zx_state: ['action', 'file', 'blank', 'machine'],
 };
 
 // A program that pokes 0xAB at 0x9000 then settles into the HALT loop — a clean
