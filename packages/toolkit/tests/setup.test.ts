@@ -4,7 +4,7 @@
 // (the minimal available playbook) into a temp project; idempotent + non-destructive
 // (installed-vs-skipped); merges `.mcp.json`; flags the full pack under `deferred[]`.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -209,6 +209,62 @@ describe('runSetup --agent codex (CLI-PROD-SETUP-001)', () => {
       expect(env.skipped).toContain('.codex/config.toml');
       expect(readFileSync(configPath, 'utf8')).toBe(userConfig);
     }
+  });
+});
+
+describe('runSetup --agent omp / oh-my-pi (CLI-PROD-SETUP-001)', () => {
+  it('installs .omp/mcp.json + the native skill pack under .omp/skills + the AGENTS.md pointer', () => {
+    const env = runSetup({ agent: 'omp', cwd: dir });
+    expect(env.ok).toBe(true);
+    expect(env.stage).toBe('setup');
+    expect(env.agent).toBe('omp');
+    expect(env.installed).toContain('.omp/mcp.json');
+    expect(env.installed).toContain('.omp/skills/zx-vibes/SKILL.md');
+    expect(env.installed).toContain('.omp/skills/zx-vibes/skills/INDEX.md');
+    expect(env.installed).toContain('.omp/skills/zx-vibes/reference/memory-map.md');
+    expect(env.installed).toContain('AGENTS.md');
+    expect(env.skipped).toEqual([]);
+    expect(env.next.some((step) => step.includes('oh-my-pi (omp)'))).toBe(true);
+
+    // omp's native MCP config uses { mcpServers: { … } }, same as Claude's.
+    const mcp = JSON.parse(readFileSync(join(dir, '.omp', 'mcp.json'), 'utf8'));
+    expect(mcp.mcpServers['zx-vibes']).toEqual({ command: 'zxs-mcp' });
+
+    const skill = readFileSync(join(dir, '.omp', 'skills', 'zx-vibes', 'SKILL.md'), 'utf8');
+    expect(skill).toMatch(/^---/);
+    expect(skill).toMatch(/name: zx-vibes/);
+    expect(skill).toMatch(/skills\/INDEX\.md/);
+    expect(skill).toMatch(/\.omp\/skills\/zx-vibes\//);
+
+    const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8');
+    expect(agents).toMatch(/\.omp\/skills\/zx-vibes\//);
+  });
+
+  it('accepts oh-my-pi aliases and is idempotent', () => {
+    const first = runSetup({ agent: 'oh-my-pi', cwd: dir });
+    expect(first.agent).toBe('omp');
+    const second = runSetup({ agent: 'ohmy-pi', cwd: dir });
+    expect(second.agent).toBe('omp');
+    expect(second.installed).toEqual([]);
+    expect([...second.skipped].sort()).toEqual([...first.installed].sort());
+  });
+
+  it('merges into an existing .omp/mcp.json and keeps existing AGENTS.md text', () => {
+    mkdirSync(join(dir, '.omp'), { recursive: true });
+    writeFileSync(
+      join(dir, '.omp', 'mcp.json'),
+      JSON.stringify({ mcpServers: { other: { command: 'other-mcp' } } }, null, 2),
+      'utf8',
+    );
+    writeFileSync(join(dir, 'AGENTS.md'), '# Mine\n', 'utf8');
+    const env = runSetup({ agent: 'omp', cwd: dir });
+    expect(env.installed).toContain('.omp/mcp.json');
+    const mcp = JSON.parse(readFileSync(join(dir, '.omp', 'mcp.json'), 'utf8'));
+    expect(mcp.mcpServers.other).toEqual({ command: 'other-mcp' });
+    expect(mcp.mcpServers['zx-vibes']).toEqual({ command: 'zxs-mcp' });
+    const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8');
+    expect(agents.startsWith('# Mine\n')).toBe(true);
+    expect(agents).toContain('.omp/skills/zx-vibes/');
   });
 });
 

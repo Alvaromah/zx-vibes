@@ -157,7 +157,7 @@ Useful observation/debug commands: \`zxs regs\`, \`zxs mem read <addr>\`,
 inspect the session instead of a fresh boot. Remove generated artifacts with \`zxs clean\`.
 
 This is a minimal starting playbook. Install the full knowledge pack (skills,
-reference docs, recipes) with \`zxs setup --agent <codex|claude>\`.
+reference docs, recipes) with \`zxs setup --agent <codex|claude|omp>\`.
 `;
 
 // --- envelopes --------------------------------------------------------------

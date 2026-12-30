@@ -126,9 +126,9 @@ export function formatLaunch(launch: McpLaunch): string {
 
 /** Where a project registers the server, and for which agent's `setup`. */
 export interface McpRegistration {
-  /** Project-relative file (`.mcp.json`, `.codex/config.toml`). */
+  /** Project-relative file (`.mcp.json`, `.omp/mcp.json`, `.codex/config.toml`). */
   file: string;
-  agent: 'claude' | 'codex';
+  agent: 'claude' | 'codex' | 'omp';
   /** The launch read from the file, or undefined when the entry could not be read. */
   launch: McpLaunch | undefined;
   /** True when the whole file could not be parsed (so it is unknown what it registers). */
@@ -149,10 +149,11 @@ export const CODEX_TABLE_HEADER = new RegExp(
 );
 
 /**
- * The `zx-vibes` launch in a `.mcp.json` text, null when absent, undefined when the
- * entry is unreadable, {@link UNPARSEABLE} when the file is not JSON at all.
+ * The `zx-vibes` launch in a JSON MCP file (`{ mcpServers: { … } }`, Claude and omp),
+ * null when absent, undefined when the entry is unreadable, {@link UNPARSEABLE} when
+ * the file is not JSON at all.
  */
-function claudeLaunch(text: string): McpLaunch | null | undefined | typeof UNPARSEABLE {
+function jsonLaunch(text: string): McpLaunch | null | undefined | typeof UNPARSEABLE {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripBom(text));
@@ -210,10 +211,11 @@ function decodeTomlString(basic: string | undefined, literal: string | undefined
   }
 }
 
-/** The project's `zx-vibes` registrations (`.mcp.json`, `.codex/config.toml`), in that order. */
+/** The project's `zx-vibes` registrations (`.mcp.json`, `.omp/mcp.json`, `.codex/config.toml`), in that order. */
 export function readMcpRegistrations(projectDir: string): McpRegistration[] {
   const sources = [
-    { file: '.mcp.json', agent: 'claude' as const, read: claudeLaunch },
+    { file: '.mcp.json', agent: 'claude' as const, read: jsonLaunch },
+    { file: '.omp/mcp.json', agent: 'omp' as const, read: jsonLaunch },
     { file: '.codex/config.toml', agent: 'codex' as const, read: codexLaunch },
   ];
   const found: McpRegistration[] = [];
@@ -276,7 +278,7 @@ export function checkMcpRegistration(
     return {
       name: 'mcp-command',
       ok: true,
-      detail: `No ${MCP_SERVER_NAME} MCP registration in this project (.mcp.json, .codex/config.toml)`,
+      detail: `No ${MCP_SERVER_NAME} MCP registration in this project (.mcp.json, .omp/mcp.json, .codex/config.toml)`,
     };
   }
   const clientPath = withoutNpxPath(pathValue);

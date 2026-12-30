@@ -116,6 +116,22 @@ describe('runSetup — the registration follows the install (CLI-PROD-SETUP-002)
     expect(mcp.mcpServers['zx-vibes']).toEqual({ command: 'node', args: [TOOLKIT_SCRIPT] });
   });
 
+  it('omp: .omp/mcp.json starts a local install with node and doctor reads it', () => {
+    const toolkit = fakeToolkit('node_modules/@zx-vibes/toolkit');
+    const env = runSetup({ agent: 'omp', cwd: dir, toolkitRoot: toolkit });
+    expect(env.mcpCommand).toBe(`node ${TOOLKIT_SCRIPT}`);
+    const mcp = JSON.parse(readFileSync(join(dir, '.omp', 'mcp.json'), 'utf8'));
+    expect(mcp.mcpServers['zx-vibes']).toEqual({ command: 'node', args: [TOOLKIT_SCRIPT] });
+    expect(readMcpRegistrations(dir)).toEqual([
+      { file: '.omp/mcp.json', agent: 'omp', launch: { command: 'node', args: [TOOLKIT_SCRIPT] } },
+    ]);
+
+    const broken = checkMcpRegistration(dir, '');
+    expect(broken.ok).toBe(false);
+    expect(broken.detail).toContain('.omp/mcp.json');
+    expect(broken.detail).toContain('zxs setup --agent omp --force');
+  });
+
   it('codex: the TOML table carries command and args', () => {
     const toolkit = fakeToolkit('node_modules/@zx-vibes/toolkit');
     runSetup({ agent: 'codex', cwd: dir, toolkitRoot: toolkit, home: join(dir, 'home') });
