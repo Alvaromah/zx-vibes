@@ -24,4 +24,4 @@ if (expected !== actual) {
   process.exit(1);
 }
 
-console.log('scaffold templates: templates.ts is in sync with starters/ (game + platformer).');
+console.log('scaffold templates: templates.ts is in sync with starters/ (game + platformer + next).');

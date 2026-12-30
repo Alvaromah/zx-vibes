@@ -21,12 +21,19 @@ import {
   userError,
   type Envelope,
 } from '../output/envelope.js';
+import { assemblerTargetFor, normalizeMachine, resolveConfig, type MachineProfile } from '../config/config.js';
 import type { CommandContext } from '../registry.js';
 import { DEFAULT_BIN_ORG, loadBytesMachine, programLoadOrigin } from '../runtime/session.js';
 import { runProgram } from '../runtime/run.js';
 import { HostIo } from '../runtime/io-device.js';
 import { readRegisters } from '../observe/registers.js';
-import { SCREEN_BASE, SCREEN_IMAGE_SIZE, hashBytes } from '../observe/screen.js';
+import {
+  SCREEN_BASE,
+  SCREEN_IMAGE_SIZE,
+  hashBytes,
+  readScreenImage,
+  renderMachineScreen,
+} from '../observe/screen.js';
 import { parseAddress } from '../util/address.js';
 import {
   ASSERTION_REFERENCE,
@@ -66,6 +73,7 @@ export interface SuiteResult {
 /** A parsed test spec (REC-PROD-SPEC-003). Validated loosely; bad shapes fail the spec. */
 interface TestSpec {
   build: string;
+  machine?: string;
   org?: string | number;
   frames?: number;
   keys?: string;
@@ -123,12 +131,17 @@ function captureSnapshot(
   portFEWrites: number,
 ): Snapshot {
   const memory = machine.memory.slice(); // independent 64 KB copy
-  const screen = memory.subarray(SCREEN_BASE, SCREEN_BASE + SCREEN_IMAGE_SIZE);
+  const isNext = machine.profile === 'zxnext';
+  const screen = isNext
+    ? readScreenImage(machine)
+    : memory.subarray(SCREEN_BASE, SCREEN_BASE + SCREEN_IMAGE_SIZE);
+  const rendered = isNext ? renderMachineScreen(machine, 0) : undefined;
   return {
     frame,
     memory,
     screen,
-    screenHash: hashBytes(screen),
+    ...(rendered ? { rendered } : {}),
+    screenHash: hashBytes(rendered ? rendered.data : screen),
     border,
     registers: readRegisters(machine),
     beeperEdges,
@@ -247,7 +260,11 @@ function memoryMatches(machine: Machine, waitFor: ResolvedWaitFor): boolean {
  * runs once capturing each `at`-frame checkpoint (REC-PROD-RUN-005), then evaluates
  * every assertion against the post-run snapshot.
  */
-export function runSpec(specFile: string, cwd: string): SpecResult {
+export function runSpec(
+  specFile: string,
+  cwd: string,
+  profile: MachineProfile = resolveConfig({ cwd }).machine,
+): SpecResult {
   const spec = portableSpecPath(specFile, cwd);
   const specDir = dirname(specFile);
 
@@ -259,7 +276,9 @@ export function runSpec(specFile: string, cwd: string): SpecResult {
     return { spec, ok: false, failures: [describe(error)] };
   }
 
-  try {
+   try {
+    const effectiveProfile =
+      parsed.machine !== undefined ? normalizeMachine(parsed.machine) : profile;
     // Assemble the build entry in-memory (REC-PROD-RUN-001, "temp output"). The
     // `build` path resolves relative to the spec, but the sandbox roots at the
     // project root (the `zxs test` cwd), per ASM-PROD-CLI-ASSEMBLE-004 — NOT at
@@ -267,7 +286,11 @@ export function runSpec(specFile: string, cwd: string): SpecResult {
     // `../lib/*.asm` (the natural project layout) must reach its siblings under
     // the project root; rooting at `tests/` would reject those `..` includes.
     const buildPath = resolve(specDir, parsed.build);
-    const asm = assembleFile(buildPath, { cwd, sandbox: true });
+    const asm = assembleFile(buildPath, {
+      cwd,
+      sandbox: true,
+      target: assemblerTargetFor(effectiveProfile),
+    });
     if (!asm.ok) {
       // REC-PROD-RULE-BUILDFAIL-001: build failure → spec fails, no assertions run.
       return {
@@ -287,7 +310,7 @@ export function runSpec(specFile: string, cwd: string): SpecResult {
           ? parsed.org & 0xffff
           : parseAddress(parsed.org, 'test');
 
-    const machine = loadBytesMachine(asm.bytes, loadOrg);
+    const machine = loadBytesMachine(asm.bytes, loadOrg, effectiveProfile);
     applySpecSetup(parsed.setup, machine, symbols);
 
     // A readiness warm-up runs without scenario input. Once the predicate becomes
@@ -412,6 +435,12 @@ function validateSpec(raw: unknown): TestSpec {
   if (obj.detectHangs !== undefined && typeof obj.detectHangs !== 'boolean') {
     throw userError(`test spec "detectHangs" must be true or false, got ${got(obj.detectHangs)}`, 'test');
   }
+  if (obj.machine !== undefined) {
+    if (typeof obj.machine !== 'string') {
+      throw userError(`test spec "machine" must be a string, got ${got(obj.machine)}`, 'test');
+    }
+    normalizeMachine(obj.machine);
+  }
   if (
     obj.org !== undefined &&
     typeof obj.org !== 'string' &&
@@ -434,10 +463,15 @@ function describe(error: unknown): string {
  * `tests/` directory exists; `ok` is true iff every spec passed (an empty suite passes
  * vacuously).
  */
-export function runTestSuite(path = '.', cwd: string = process.cwd()): SuiteResult {
+export function runTestSuite(
+  path = '.',
+  cwd: string = process.cwd(),
+  machine?: MachineProfile,
+): SuiteResult {
   const target = resolve(cwd, path);
   const specs = discoverSpecs(target);
-  const results = specs.map((file) => runSpec(file, cwd));
+  const profile = machine ?? resolveConfig({ cwd }).machine;
+  const results = specs.map((file) => runSpec(file, cwd, profile));
   const failed = results.filter((r) => !r.ok).length;
   return {
     ok: failed === 0,
@@ -487,6 +521,7 @@ export function buildTestEnvelope(suite: SuiteResult): TestEnvelope {
 
 interface TestCliOptions {
   listAssertions?: boolean;
+  machine?: string;
 }
 
 /** The `test` command handler: `--list-assertions` reference, else run the suite. */
@@ -497,7 +532,11 @@ export function testCommand(context: CommandContext): Envelope {
     return successEnvelope('test', { assertions: ASSERTION_REFERENCE });
   }
   const path = context.args[0] ?? '.';
-  const suite = runTestSuite(path, process.cwd());
+  const suite = runTestSuite(
+    path,
+    process.cwd(),
+    options.machine !== undefined ? normalizeMachine(options.machine) : undefined,
+  );
   return buildTestEnvelope(suite);
 }
 
@@ -507,6 +546,7 @@ export function configureTestCommand(command: Command): void {
     .description('Run declarative asm tests (or print the assertion reference)')
     .argument('[path]', 'spec file or directory to walk (default ".")')
     .option('--list-assertions', 'print the 17-assertion reference')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext')
     .option('--json', 'emit a single machine-readable JSON envelope');
 }
 

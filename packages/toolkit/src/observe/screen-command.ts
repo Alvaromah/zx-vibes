@@ -26,9 +26,10 @@ import {
   hashBytes,
   ocrScreenRows,
   readScreenImage,
-  renderRgbaImage,
+  renderMachineScreen,
   nonBlankCellsImage,
   DISPLAY_FILE_SIZE,
+  type RgbaImage,
 } from './screen.js';
 import { decodePng, encodePng, scaleRgba, writePng } from './screenshot.js';
 import {
@@ -143,20 +144,22 @@ export function runScreen(options: ScreenOptions = {}): ScreenEnvelope {
     stage: 'screen',
   });
   const image = readScreenImage(machine);
-
+  const native = renderMachineScreen(machine, 0);
+  const hash =
+    machine.profile === 'zxnext' ? hashBytes(native.data) : hashBytes(image);
   const report: ScreenReport = {
     stage: 'screen',
     boot,
     rows: ocrScreenRows(image),
     nonBlankCells: nonBlankCellsImage(image),
     attrNonBlank: attrNonBlankCount(image),
-    hash: hashBytes(image),
+    hash,
   };
   if (options.attrs) report.attrs = attrInkRows(image);
 
   // PNG / base64 share the one encoder; `--scale` is a presentation-only zoom.
   if (options.png !== undefined || options.base64) {
-    const framebuffer = scaleRgba(renderRgbaImage(image, 0), scale);
+    const framebuffer = scaleRgba(native, scale);
     if (options.png !== undefined) {
       const out = resolve(options.cwd ?? process.cwd(), options.png);
       writePng(out, framebuffer);
@@ -169,7 +172,7 @@ export function runScreen(options: ScreenOptions = {}): ScreenEnvelope {
 
   // `--diff` always compares the native 256×192 framebuffer (scale-invariant metric).
   if (options.diff !== undefined) {
-    const diff = compareBaseline(image, options);
+    const diff = compareBaseline(native, options);
     report.diff = diff;
     if (!diff.pass) {
       return {
@@ -190,11 +193,10 @@ export function runScreen(options: ScreenOptions = {}): ScreenEnvelope {
 }
 
 /** Compute the `--diff` result, writing the baseline first when `--update-baseline`. */
-function compareBaseline(image: Uint8Array, options: ScreenOptions): ScreenDiff {
+function compareBaseline(native: RgbaImage, options: ScreenOptions): ScreenDiff {
   const maxDiff = options.maxDiff ?? 0;
   const baselineRel = options.diff!;
   const baselineAbs = resolve(options.cwd ?? process.cwd(), baselineRel);
-  const native = renderRgbaImage(image, 0);
 
   if (options.updateBaseline) {
     writePng(baselineAbs, native);

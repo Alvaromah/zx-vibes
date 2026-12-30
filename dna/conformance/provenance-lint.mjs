@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const VALID_PROVENANCE = new Set([
   "hardware",
   "z80-spec",
+  "next-spec",
   "zexall",
   "zexdoc",
   "fuse",

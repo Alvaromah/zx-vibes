@@ -39,7 +39,16 @@
 // and conform — this is a flagged W4 follow-up, NOT a silent choice (see the package
 // README "The .zxstate session format").
 
-import { createMachine, readZ80, writeZ80, type Machine } from '@zx-vibes/machine';
+import {
+  createMachine,
+  createNextMachine,
+  NEXT_PAGE_SIZE,
+  NEXT_RAM_PAGES,
+  readZ80,
+  writeZ80,
+  type Machine,
+  type NextMachine,
+} from '@zx-vibes/machine';
 import { FRAME_T_STATES } from '@zx-vibes/ula';
 import { userError } from '../output/envelope.js';
 import { DEFAULT_BORDER } from '../runtime/io-device.js';
@@ -52,8 +61,12 @@ import { emptyDebugStore, normalizeDebugStore } from './debug-store.js';
 export const ZXSTATE_EMULATOR_ID = 'zx-vibes';
 /** The envelope tag — distinguishes a `.zxstate` from any other JSON. */
 export const ZXSTATE_FORMAT = 'zxstate';
-/** The envelope schema version (bumped if the wrapper shape changes; the inner `.z80` has its own). */
+/** The envelope schema version for the 48K `.z80`-wrapped session. */
 export const ZXSTATE_VERSION = 1;
+/** The envelope schema version for a ZX Spectrum Next session (profile/nextRegs/sparse RAM). */
+export const ZXSTATE_VERSION_NEXT = 2;
+/** Highest clock value a Next v2 session can carry (28 MHz frame = 69888 * 8). */
+const NEXT_MAX_CLOCK = 69888 * 8 - 1;
 
 /** A fully-reconstructed persistent session: the live machine + its provenance + debug stores. */
 export interface SessionState {
@@ -70,10 +83,59 @@ interface ZxStateEnvelope {
   format: string;
   version: number;
   machine: {
-    z80: string;
+    profile?: '48k' | 'zxnext';
+    z80?: string;
+    registers?: Record<string, number>;
+    nextRegs?: string;
+    ramPages?: { page: number; data: string }[];
+    border?: number;
+    /** M3 Next video state (palette RAM, palette indices, clip windows). */
+    video?: {
+      palettes: string;
+      paletteIndex?: number;
+      palettePending?: boolean;
+      paletteFirst?: number;
+      paletteLast8?: number;
+      paletteLastSecond?: number;
+      clips?: { x1: number; x2: number; y1: number; y2: number; index: number }[];
+      /** M4 sprites: attributes (640 B), patterns (16 KiB), upload indices and status. */
+      sprites?: {
+        attributes: string;
+        patterns: string;
+        nextRegIndex?: number;
+        portSpriteIndex?: number;
+        portAttrByte?: number;
+        portPatternSlot?: number;
+        portPatternHalf?: number;
+        portPatternByte?: number;
+        status?: number;
+      };
+      /** M4 copper: 2 KiB instruction memory and execution state. */
+      copper?: {
+        memory: string;
+        addr?: number;
+        mode?: number;
+        cpc?: number;
+        pendingHigh?: number;
+        time?: number;
+      };
+      videoDots?: number;
+      lineOffset?: number;
+      lineOffsetPending?: number;
+      timexInterruptDisable?: boolean;
+    };
+    /** M5 audio state: AY/TurboSound chips, DACs, beeper bits (optional). */
+    audio?: unknown;
+    /** M5 DMA state (optional). */
+    dma?: unknown;
+    /** Port 0x123B / 0x7FFD alias state (optional). */
+    l2Port?: number;
+    l2Config?: number;
+    l2Offset?: number;
+    port7ffd?: number;
     halted: boolean;
-    memptr: number;
-    /** The frame T-state (0..FRAME_T_STATES-1); optional, absent in pre-2026-11 files. */
+    memptr?: number;
+    /** The frame T-state (0..frameTStates-1); optional, absent in pre-2026-11 files. */
     clock?: number;
     /** 1 while an `EI` holds off the next interrupt for one instruction; optional. */
     eiDelay?: number;
@@ -82,6 +144,112 @@ interface ZxStateEnvelope {
 }
 
 /** An optional integer envelope field: absent ⇒ 0; present but malformed ⇒ a USER_ERROR. */
+function restoreAudioEnvelope(raw: unknown, audio: NextMachine["audio"], label: string): void {
+  if (!raw || typeof raw !== "object") {
+    throw userError(`Corrupt ${label} session file: machine.audio is invalid`, "state");
+  }
+  const obj = raw as Record<string, any>;
+  const ay = obj.ay;
+  if (!ay || typeof ay !== "object" || !Array.isArray(ay.chips) || ay.chips.length !== 3) {
+    throw userError(`Corrupt ${label} session file: machine.audio.ay.chips must contain 3 chips`, "state");
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const src = ay.chips[i];
+    const dst = audio.ay.chips[i]!;
+    if (!src || typeof src !== "object") {
+      throw userError(`Corrupt ${label} session file: machine.audio.ay.chips[${i}] is invalid`, "state");
+    }
+    decodeOptionalBlob(src.regs, dst.regs, `audio.ay.chips[${i}].regs`, label);
+    dst.addr = optionalMachineInt(src.addr, 0x1f, `audio.ay.chips[${i}].addr`, label);
+    if (!Array.isArray(src.toneCount) || src.toneCount.length !== 3) {
+      throw userError(`Corrupt ${label} session file: audio.ay.chips[${i}].toneCount must have 3 entries`, "state");
+    }
+    for (let k = 0; k < 3; k += 1) dst.toneCount[k] = Number(src.toneCount[k]) | 0;
+    if (!Array.isArray(src.toneOutput) || src.toneOutput.length !== 3) {
+      throw userError(`Corrupt ${label} session file: audio.ay.chips[${i}].toneOutput must have 3 entries`, "state");
+    }
+    for (let k = 0; k < 3; k += 1) dst.toneOutput[k] = Number(src.toneOutput[k]) & 1;
+    for (const field of ["noiseDiv", "noiseCount", "noiseLfsr", "noiseOutput", "envCount", "envLevel", "envDir"] as const) {
+      if (typeof src[field] !== "number" || !Number.isFinite(src[field])) {
+        throw userError(`Corrupt ${label} session file: audio.ay.chips[${i}].${field} is invalid`, "state");
+      }
+      dst[field] = src[field];
+    }
+    dst.envHolding = Boolean(src.envHolding);
+    dst.envStarted = Boolean(src.envStarted);
+  }
+  audio.ay.selected = optionalMachineInt(ay.selected, 3, "audio.ay.selected", label);
+  if (!Array.isArray(ay.pans) || ay.pans.length !== 3) {
+    throw userError(`Corrupt ${label} session file: audio.ay.pans must have 3 entries`, "state");
+  }
+  audio.ay.pans = [
+    optionalMachineInt(ay.pans[0], 3, "audio.ay.pans[0]", label),
+    optionalMachineInt(ay.pans[1], 3, "audio.ay.pans[1]", label),
+    optionalMachineInt(ay.pans[2], 3, "audio.ay.pans[2]", label),
+  ];
+  if (typeof ay.ticks !== "number" || !Number.isFinite(ay.ticks) || ay.ticks < 0) {
+    throw userError(`Corrupt ${label} session file: audio.ay.ticks is invalid`, "state");
+  }
+  audio.ay.ticks = ay.ticks;
+  if (!obj.dac || typeof obj.dac !== "object") {
+    throw userError(`Corrupt ${label} session file: machine.audio.dac is invalid`, "state");
+  }
+  decodeOptionalBlob(obj.dac.channels, audio.dac.channels, "audio.dac.channels", label);
+  audio.beepBits = optionalMachineInt(obj.beepBits, 0x18, "audio.beepBits", label);
+  if (typeof obj.lastMaster !== "number" || !Number.isFinite(obj.lastMaster) || obj.lastMaster < 0) {
+    throw userError(`Corrupt ${label} session file: audio.lastMaster is invalid`, "state");
+  }
+  audio.lastMaster = obj.lastMaster;
+}
+
+function restoreDmaEnvelope(raw: unknown, dma: NextMachine["dma"], label: string): void {
+  if (!raw || typeof raw !== "object") {
+    throw userError(`Corrupt ${label} session file: machine.dma is invalid`, "state");
+  }
+  restoreDmaFields(raw as Record<string, any>, dma, label);
+}
+
+function restoreDmaFields(raw: Record<string, any>, dma: NextMachine["dma"], label: string): void {
+  for (const field of ["directionAtoB", "portAIsIO", "portBIsIO", "autoRestart", "ceWait", "pendingReadMask", "active", "statusEndOfBlock", "statusAtLeastOne", "zilogMode"] as const) {
+    if (raw[field] !== undefined) dma[field] = Boolean(raw[field]);
+  }
+  const byteFields = ["portAMode", "portBMode", "prescaler", "timingA", "timingB", "readMask"] as const;
+  for (const field of byteFields) {
+    if (raw[field] !== undefined) dma[field] = optionalMachineInt(raw[field], 0xff, `dma.${field}`, label);
+  }
+  const wordFields = ["portAStart", "portBStart", "blockLength", "addrA", "addrB", "transferred"] as const;
+  for (const field of wordFields) {
+    if (raw[field] !== undefined) dma[field] = optionalMachineInt(raw[field], 0xffff, `dma.${field}`, label);
+  }
+  if (raw.mode !== undefined) dma.mode = optionalMachineInt(raw.mode, 3, "dma.mode", label);
+  if (raw.readIndex !== undefined) dma.readIndex = optionalMachineInt(raw.readIndex, 0xff, "dma.readIndex", label);
+  if (Array.isArray(raw.readSeq)) dma.readSeq = raw.readSeq.map((v: unknown) => String(v));
+  if (Array.isArray(raw.pending)) dma.pending = raw.pending.map((v: unknown) => String(v));
+  for (const field of ["nextTransferMaster", "periodMaster"] as const) {
+    if (raw[field] !== undefined) {
+      if (typeof raw[field] !== "number" || !Number.isFinite(raw[field]) || raw[field] < 0) {
+        throw userError(`Corrupt ${label} session file: dma.${field} is invalid`, "state");
+      }
+      dma[field] = raw[field];
+    }
+  }
+}
+
+function decodeOptionalBlob(value: unknown, target: Uint8Array, field: string, label: string): void {
+  if (value === undefined) return;
+  if (typeof value !== 'string') {
+    throw userError(`Corrupt ${label} session file: machine.${field} must be a base64 string`, 'state');
+  }
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length !== target.length) {
+    throw userError(
+      `Corrupt ${label} session file: machine.${field} must decode to ${target.length} bytes, got ${bytes.length}`,
+      'state',
+    );
+  }
+  target.set(bytes);
+}
+
 function optionalMachineInt(value: unknown, max: number, field: string, label: string): number {
   if (value === undefined) return 0;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
@@ -100,6 +268,136 @@ function optionalMachineInt(value: unknown, max: number, field: string, label: s
  * stores. Deterministic for a fixed machine + debug store (no timestamps).
  */
 export function serializeZxState(state: SessionState): string {
+  if (state.machine.profile === 'zxnext') {
+    const next = state.machine as unknown as NextMachine;
+    const ramPages: { page: number; data: string }[] = [];
+    for (let page = 0; page < NEXT_RAM_PAGES; page += 1) {
+      const data = next.ram.subarray(page * NEXT_PAGE_SIZE, (page + 1) * NEXT_PAGE_SIZE);
+      if (data.some((byte) => byte !== 0)) {
+        ramPages.push({ page, data: Buffer.from(data).toString('base64') });
+      }
+    }
+    const paletteBytes = Buffer.alloc(next.video.palettes.length * 2);
+    for (let i = 0; i < next.video.palettes.length; i += 1) {
+      paletteBytes.writeUInt16LE(next.video.palettes[i]!, i * 2);
+    }
+    const envelope: ZxStateEnvelope = {
+      emulatorId: ZXSTATE_EMULATOR_ID,
+      format: ZXSTATE_FORMAT,
+      version: ZXSTATE_VERSION_NEXT,
+      machine: {
+        profile: 'zxnext',
+        registers: { ...state.machine.registers },
+        nextRegs: Buffer.from(next.nextRegs).toString('base64'),
+        ramPages,
+        border: state.border & 0x07,
+        video: {
+          palettes: paletteBytes.toString('base64'),
+          paletteIndex: next.video.paletteIndex,
+          palettePending: Boolean(next.video.palettePending),
+          paletteFirst: next.video.paletteFirst,
+          paletteLast8: next.video.paletteLast8,
+          paletteLastSecond: next.video.paletteLastSecond,
+          clips: next.video.clips.map((clip) => ({
+            x1: clip.x1,
+            x2: clip.x2,
+            y1: clip.y1,
+            y2: clip.y2,
+            index: clip.index,
+          })),
+          sprites: {
+            attributes: Buffer.from(next.video.sprites.attributes).toString('base64'),
+            patterns: Buffer.from(next.video.sprites.patterns).toString('base64'),
+            nextRegIndex: next.video.sprites.nextRegIndex,
+            portSpriteIndex: next.video.sprites.portSpriteIndex,
+            portAttrByte: next.video.sprites.portAttrByte,
+            portPatternSlot: next.video.sprites.portPatternSlot,
+            portPatternHalf: next.video.sprites.portPatternHalf,
+            portPatternByte: next.video.sprites.portPatternByte,
+            status: next.video.sprites.status,
+          },
+          copper: {
+            memory: Buffer.from(next.video.copper.memory).toString('base64'),
+            addr: next.video.copper.addr,
+            mode: next.video.copper.mode,
+            cpc: next.video.copper.cpc,
+            pendingHigh: next.video.copper.pendingHigh,
+            time: next.video.copper.time,
+          },
+          videoDots: next.video.videoDots,
+          lineOffset: next.video.lineOffset,
+          lineOffsetPending: next.video.lineOffsetPending,
+          timexInterruptDisable: Boolean(next.video.timexInterruptDisable),
+        },
+        audio: {
+          ay: {
+            chips: next.audio.ay.chips.map((chip) => ({
+              regs: Buffer.from(chip.regs).toString('base64'),
+              addr: chip.addr,
+              toneCount: Array.from(chip.toneCount),
+              toneOutput: Array.from(chip.toneOutput),
+              noiseDiv: chip.noiseDiv,
+              noiseCount: chip.noiseCount,
+              noiseLfsr: chip.noiseLfsr,
+              noiseOutput: chip.noiseOutput,
+              envCount: chip.envCount,
+              envLevel: chip.envLevel,
+              envDir: chip.envDir,
+              envHolding: chip.envHolding,
+              envStarted: chip.envStarted,
+            })),
+            selected: next.audio.ay.selected,
+            pans: [...next.audio.ay.pans],
+            ticks: next.audio.ay.ticks,
+          },
+          dac: {
+            channels: Buffer.from(next.audio.dac.channels).toString('base64'),
+          },
+          beepBits: next.audio.beepBits,
+          lastMaster: next.audio.lastMaster,
+        },
+        dma: {
+          directionAtoB: next.dma.directionAtoB,
+          portAIsIO: next.dma.portAIsIO,
+          portBIsIO: next.dma.portBIsIO,
+          portAMode: next.dma.portAMode,
+          portBMode: next.dma.portBMode,
+          portAStart: next.dma.portAStart,
+          portBStart: next.dma.portBStart,
+          blockLength: next.dma.blockLength,
+          mode: next.dma.mode,
+          autoRestart: next.dma.autoRestart,
+          ceWait: next.dma.ceWait,
+          prescaler: next.dma.prescaler,
+          timingA: next.dma.timingA,
+          timingB: next.dma.timingB,
+          readMask: next.dma.readMask,
+          readSeq: [...next.dma.readSeq],
+          readIndex: next.dma.readIndex,
+          pendingReadMask: next.dma.pendingReadMask,
+          pending: [...next.dma.pending],
+          addrA: next.dma.addrA,
+          addrB: next.dma.addrB,
+          transferred: next.dma.transferred,
+          active: next.dma.active,
+          statusEndOfBlock: next.dma.statusEndOfBlock,
+          statusAtLeastOne: next.dma.statusAtLeastOne,
+          nextTransferMaster: next.dma.nextTransferMaster,
+          periodMaster: next.dma.periodMaster,
+          zilogMode: next.dma.zilogMode,
+        },
+        l2Port: next.l2Port,
+        l2Config: next.l2Config,
+        l2Offset: next.l2Offset,
+        port7ffd: next.port7ffd,
+        halted: Boolean(state.machine.halted),
+        clock: state.machine.clock,
+        eiDelay: state.machine.eiDelay > 0 ? 1 : 0,
+      },
+      debug: normalizeDebugStore(state.debug),
+    };
+    return `${JSON.stringify(envelope, null, 2)}\n`;
+  }
   const snapshot = writeZ80({
     registers: state.machine.registers,
     memory: state.machine.memory,
@@ -155,12 +453,15 @@ export function deserializeZxState(text: string, label = '.zxstate'): SessionSta
   }
   // A version this build does not know, or a body whose snapshot is not a loadable
   // `.z80`, must fail loud rather than resume a zeroed machine (ERR-PROD-EMU-001).
-  if (env.version !== ZXSTATE_VERSION) {
+  if (env.version !== ZXSTATE_VERSION && env.version !== ZXSTATE_VERSION_NEXT) {
     throw userError(
       `Unsupported ${label} session version ${JSON.stringify(env.version)}; ` +
-        `this build reads version ${ZXSTATE_VERSION}`,
+        `this build reads versions ${ZXSTATE_VERSION} and ${ZXSTATE_VERSION_NEXT}`,
       'state',
     );
+  }
+  if (env.version === ZXSTATE_VERSION_NEXT) {
+    return deserializeNextZxState(env, label);
   }
   if (!env.machine || typeof env.machine.z80 !== 'string') {
     throw userError(`Invalid ${label} session file: missing machine snapshot`, 'state');
@@ -191,6 +492,174 @@ export function deserializeZxState(text: string, label = '.zxstate'): SessionSta
   return {
     machine,
     border: snapshot.border ?? DEFAULT_BORDER,
+    debug: env.debug ? normalizeDebugStore(env.debug) : emptyDebugStore(),
+  };
+}
+
+/** Reconstruct a v2 (Next) session: registers, NextRegs/MMU, sparse 8 KiB RAM pages. */
+function deserializeNextZxState(env: Partial<ZxStateEnvelope>, label: string): SessionState {
+  const machine = env.machine;
+  if (!machine || machine.profile !== 'zxnext') {
+    throw userError(
+      `Invalid ${label} session file: version ${ZXSTATE_VERSION_NEXT} requires machine.profile "zxnext"`,
+      'state',
+    );
+  }
+  if (!machine.registers || typeof machine.registers !== 'object' || Array.isArray(machine.registers)) {
+    throw userError(`Invalid ${label} session file: machine.registers must be an object`, 'state');
+  }
+  const registers: Record<string, number> = {};
+  for (const [name, value] of Object.entries(machine.registers)) {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 0xffff) {
+      throw userError(
+        `Invalid ${label} session file: machine.registers.${name} must be an integer 0..65535`,
+        'state',
+      );
+    }
+    registers[name] = value;
+  }
+  if (typeof machine.nextRegs !== 'string') {
+    throw userError(`Invalid ${label} session file: missing machine.nextRegs`, 'state');
+  }
+  const nextRegs = Buffer.from(machine.nextRegs, 'base64');
+  if (nextRegs.length !== 256) {
+    throw userError(
+      `Corrupt ${label} session file: machine.nextRegs must decode to 256 bytes, got ${nextRegs.length}`,
+      'state',
+    );
+  }
+  const clock = optionalMachineInt(machine.clock, NEXT_MAX_CLOCK, 'clock', label);
+  const eiDelay = optionalMachineInt(machine.eiDelay, 1, 'eiDelay', label);
+  const border = optionalMachineInt(machine.border, 7, 'border', label);
+  const l2Port = optionalMachineInt(machine.l2Port, 0xff, 'l2Port', label);
+  const l2Config = optionalMachineInt(
+    machine.l2Config ?? l2Port,
+    0xff,
+    'l2Config',
+    label,
+  );
+  const l2Offset = optionalMachineInt(machine.l2Offset, 0x07, 'l2Offset', label);
+  const port7ffd = optionalMachineInt(machine.port7ffd, 0xff, 'port7ffd', label);
+  const next = createNextMachine({ registers, nextRegs, clock });
+  if (machine.video !== undefined) {
+    const v = machine.video;
+    if (!v || typeof v !== 'object' || typeof v.palettes !== 'string') {
+      throw userError(`Corrupt ${label} session file: machine.video.palettes must be a base64 string`, 'state');
+    }
+    const paletteBytes = Buffer.from(v.palettes, 'base64');
+    if (paletteBytes.length !== next.video.palettes.length * 2) {
+      throw userError(
+        `Corrupt ${label} session file: machine.video.palettes must decode to ${next.video.palettes.length * 2} bytes, got ${paletteBytes.length}`,
+        'state',
+      );
+    }
+    for (let i = 0; i < next.video.palettes.length; i += 1) {
+      next.video.palettes[i] = paletteBytes.readUInt16LE(i * 2);
+    }
+    next.video.paletteIndex = optionalMachineInt(v.paletteIndex, 0xff, 'video.paletteIndex', label);
+    next.video.paletteFirst = optionalMachineInt(v.paletteFirst, 0xff, 'video.paletteFirst', label);
+    next.video.paletteLast8 = optionalMachineInt(v.paletteLast8, 0xff, 'video.paletteLast8', label);
+    next.video.paletteLastSecond = optionalMachineInt(
+      v.paletteLastSecond,
+      0xff,
+      'video.paletteLastSecond',
+      label,
+    );
+    next.video.palettePending = Boolean(v.palettePending);
+    if (v.clips !== undefined) {
+      if (!Array.isArray(v.clips) || v.clips.length !== 4) {
+        throw userError(`Corrupt ${label} session file: machine.video.clips must be an array of 4 windows`, 'state');
+      }
+      for (let i = 0; i < 4; i += 1) {
+        const clip = v.clips[i];
+        if (!clip || typeof clip !== 'object') {
+          throw userError(`Corrupt ${label} session file: machine.video.clips[${i}] is invalid`, 'state');
+        }
+        for (const field of ['x1', 'x2', 'y1', 'y2'] as const) {
+          if (typeof clip[field] !== 'number' || !Number.isInteger(clip[field]) || clip[field] < 0 || clip[field] > 255) {
+            throw userError(`Corrupt ${label} session file: machine.video.clips[${i}].${field} must be 0..255`, 'state');
+          }
+          next.video.clips[i]![field] = clip[field];
+        }
+        if (typeof clip.index !== 'number' || !Number.isInteger(clip.index) || clip.index < 0 || clip.index > 3) {
+          throw userError(`Corrupt ${label} session file: machine.video.clips[${i}].index must be 0..3`, 'state');
+        }
+        next.video.clips[i]!.index = clip.index;
+      }
+    }
+    decodeOptionalBlob(v.sprites?.attributes, next.video.sprites.attributes, 'video.sprites.attributes', label);
+    decodeOptionalBlob(v.sprites?.patterns, next.video.sprites.patterns, 'video.sprites.patterns', label);
+    if (v.sprites) {
+      next.video.sprites.nextRegIndex = optionalMachineInt(v.sprites.nextRegIndex, 0x7f, 'video.sprites.nextRegIndex', label);
+      next.video.sprites.portSpriteIndex = optionalMachineInt(v.sprites.portSpriteIndex, 0x7f, 'video.sprites.portSpriteIndex', label);
+      next.video.sprites.portAttrByte = optionalMachineInt(v.sprites.portAttrByte, 0x04, 'video.sprites.portAttrByte', label);
+      next.video.sprites.portPatternSlot = optionalMachineInt(v.sprites.portPatternSlot, 0x3f, 'video.sprites.portPatternSlot', label);
+      next.video.sprites.portPatternHalf = optionalMachineInt(v.sprites.portPatternHalf, 1, 'video.sprites.portPatternHalf', label);
+      next.video.sprites.portPatternByte = optionalMachineInt(v.sprites.portPatternByte, 0xff, 'video.sprites.portPatternByte', label);
+      next.video.sprites.status = optionalMachineInt(v.sprites.status, 0x03, 'video.sprites.status', label);
+    }
+    decodeOptionalBlob(v.copper?.memory, next.video.copper.memory, 'video.copper.memory', label);
+    if (v.copper) {
+      next.video.copper.addr = optionalMachineInt(v.copper.addr, 0x7ff, 'video.copper.addr', label);
+      next.video.copper.mode = optionalMachineInt(v.copper.mode, 0x03, 'video.copper.mode', label);
+      next.video.copper.cpc = optionalMachineInt(v.copper.cpc, 0x3ff, 'video.copper.cpc', label);
+      next.video.copper.pendingHigh = optionalMachineInt(v.copper.pendingHigh, 0xff, 'video.copper.pendingHigh', label);
+      if (v.copper.time !== undefined && (typeof v.copper.time !== 'number' || !Number.isFinite(v.copper.time) || v.copper.time < 0)) {
+        throw userError(`Corrupt ${label} session file: machine.video.copper.time must be a non-negative number`, 'state');
+      }
+      if (v.copper.time !== undefined) next.video.copper.time = v.copper.time;
+    }
+    if (v.videoDots !== undefined) {
+      if (typeof v.videoDots !== 'number' || !Number.isFinite(v.videoDots) || v.videoDots < 0) {
+        throw userError(`Corrupt ${label} session file: machine.video.videoDots must be a non-negative number`, 'state');
+      }
+      next.video.videoDots = v.videoDots;
+    }
+    next.video.lineOffset = optionalMachineInt(v.lineOffset, 0xff, 'video.lineOffset', label);
+    next.video.lineOffsetPending = optionalMachineInt(v.lineOffsetPending, 0xff, 'video.lineOffsetPending', label);
+    next.video.timexInterruptDisable = Boolean(v.timexInterruptDisable);
+  }
+  if (machine.audio !== undefined) restoreAudioEnvelope(machine.audio, next.audio, label);
+  if (machine.dma !== undefined) restoreDmaEnvelope(machine.dma, next.dma, label);
+  next.l2Port = l2Port;
+  next.l2Config = l2Config;
+  next.l2Offset = l2Offset;
+  next.port7ffd = port7ffd;
+  const seenPages = new Set<number>();
+  const pages = Array.isArray(machine.ramPages) ? machine.ramPages : [];
+  for (const entry of pages) {
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      !Number.isInteger(entry.page) ||
+      entry.page < 0 ||
+      entry.page >= NEXT_RAM_PAGES ||
+      typeof entry.data !== 'string'
+    ) {
+      throw userError(
+        `Corrupt ${label} session file: ramPages entries must be { page: 0..${NEXT_RAM_PAGES - 1}, data }`,
+        'state',
+      );
+    }
+    if (seenPages.has(entry.page)) {
+      throw userError(`Corrupt ${label} session file: duplicate ramPages entry for page ${entry.page}`, 'state');
+    }
+    seenPages.add(entry.page);
+    const data = Buffer.from(entry.data, 'base64');
+    if (data.length !== NEXT_PAGE_SIZE) {
+      throw userError(
+        `Corrupt ${label} session file: ramPages page ${entry.page} must decode to ${NEXT_PAGE_SIZE} bytes, got ${data.length}`,
+        'state',
+      );
+    }
+    next.writePage(entry.page, data);
+  }
+  next.border = machine.border === undefined ? 0 : border;
+  next.halted = Boolean(machine.halted);
+  next.eiDelay = eiDelay;
+  return {
+    machine: next as unknown as Machine,
+    border: machine.border === undefined ? 0 : border,
     debug: env.debug ? normalizeDebugStore(env.debug) : emptyDebugStore(),
   };
 }

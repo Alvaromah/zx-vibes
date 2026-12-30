@@ -19,11 +19,23 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { instantLoad, parseTap, readZ80, type Machine } from '@zx-vibes/machine';
+import {
+  applyNexLoaderDefaults,
+  createNextMachine,
+  instantLoad,
+  NEXT_RESET_REGISTERS,
+  parseTap,
+  readNex,
+  readZ80,
+  type Machine,
+  type NextMachine,
+  type NexImage,
+} from '@zx-vibes/machine';
 import { userError } from '../output/envelope.js';
+import type { MachineProfile } from '../config/config.js';
 import { parseAddress } from '../util/address.js';
 import { TAPE_TYPE_CODE } from '../build/formats.js';
-import { DEFAULT_BORDER } from './io-device.js';
+import { DEFAULT_BORDER, defaultBorderFor } from './io-device.js';
 import {
   bootFreshMachine,
   loadBytesMachine,
@@ -33,7 +45,7 @@ import {
 import { z80SnapshotProblem } from './z80-check.js';
 
 /** The concrete file-image source kinds (CLI-PROD-CONV-SOURCE-001). */
-export type FileSourceKind = 'bin' | 'z80' | 'tap' | 'sna';
+export type FileSourceKind = 'bin' | 'nex' | 'z80' | 'tap' | 'sna';
 
 /** The file-source flags every surface (run / observe / MCP) shares. */
 export interface MachineSourceOptions {
@@ -48,13 +60,17 @@ export interface MachineSourceOptions {
   tap?: string | undefined;
   /** `--sna <file>` — a `.sna` snapshot (FAILS LOUD: no core codec, W4-GAP-03). */
   sna?: string | undefined;
+  /** `--nex <file>` — a ZX Spectrum Next `.nex` V1.0-V1.2 program (machine must be zxnext). */
+  nex?: string | undefined;
+  /** `--machine <profile>` — 48k (default) or zxnext (ADR-0034). */
+  machine?: MachineProfile | undefined;
   /** `--org <addr>` — load origin for `--bin` (default 0x8000). */
   org?: string | undefined;
 }
 
 /** How a file source booted the machine (the `boot` descriptor it reports). */
 export interface LoadedMachineBoot {
-  source: 'bin' | 'z80' | 'tap';
+  source: 'bin' | 'nex' | 'z80' | 'tap';
   /**
    * The load origin (also the entry PC): the `--org` for `--bin`, the CODE block's address
    * for `--tap`. A `.z80` snapshot has no origin and reports `pc` instead
@@ -107,6 +123,7 @@ export function failSnaUnsupported(file: string, stage: string): never {
 export function selectedFileSource(options: MachineSourceOptions): FileSourceKind | undefined {
   const present: FileSourceKind[] = [];
   if (options.bin !== undefined) present.push('bin');
+  if (options.nex !== undefined) present.push('nex');
   if (options.z80 !== undefined) present.push('z80');
   if (options.tap !== undefined) present.push('tap');
   if (options.sna !== undefined) present.push('sna');
@@ -128,16 +145,33 @@ export function selectedFileSource(options: MachineSourceOptions): FileSourceKin
 export function loadMachineFromSource(options: MachineSourceOptions): LoadedMachine {
   const cwd = resolve(options.cwd ?? process.cwd());
   const stage = options.stage ?? 'run';
+  const machine = options.machine ?? '48k';
   const kind = selectedFileSource(options);
   if (kind === undefined) {
     throw userError(
-      'No machine source given (expected one of --bin / --z80 / --tap / --sna)',
+      'No machine source given (expected one of --bin / --nex / --z80 / --tap / --sna)',
+      stage,
+    );
+  }
+  if (kind === 'nex' && machine !== 'zxnext') {
+    throw userError(
+      `Cannot load .nex "${options.nex}": .nex files target the ZX Spectrum Next; ` +
+        'pass --machine zxnext or set "machine": "zxnext" in zx.config.json',
+      stage,
+    );
+  }
+  if ((kind === 'z80' || kind === 'tap' || kind === 'sna') && machine === 'zxnext') {
+    throw userError(
+      `Cannot load --${kind} with machine profile zxnext: .${kind} is a 48K image format; ` +
+        'use --nex or --bin for a Next program, or --machine 48k',
       stage,
     );
   }
   switch (kind) {
     case 'bin':
-      return loadBin(options.bin!, options.org, cwd, stage);
+      return loadBin(options.bin!, options.org, cwd, stage, machine);
+    case 'nex':
+      return loadNex(options.nex!, cwd, stage);
     case 'z80':
       return loadZ80(options.z80!, cwd, stage);
     case 'tap':
@@ -146,6 +180,53 @@ export function loadMachineFromSource(options: MachineSourceOptions): LoadedMach
       // No core `.sna` codec (W4-GAP-03) — fail loud (returns `never`).
       return failSnaUnsupported(options.sna!, stage);
   }
+}
+
+/**
+ * Read + boot a ZX Spectrum Next `.nex` program (dna/domain/nex-format.md): decode the
+ * header/banks, load every bank into the 2 MiB RAM, map the entry bank into
+ * 0xC000-0xFFFF, set PC/SP/border and IFF1/IFF2=0, IM=1.
+ */
+function loadNex(given: string, cwd: string, stage: string): LoadedMachine {
+  const bytes = readSourceFile(given, cwd, stage, '.nex program');
+  let image: NexImage;
+  try {
+    image = readNex(bytes);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw userError(`Cannot load .nex program "${given}": ${reason}`, stage);
+  }
+  const h = image.header;
+  if (h.pc === 0) {
+    throw userError(
+      `Cannot boot .nex "${given}": header PC is 0 (a load-only .nex has no entry point)`,
+      stage,
+    );
+  }
+  const machine = createNextMachine({
+    registers: {
+      ...NEXT_RESET_REGISTERS,
+      pc: h.pc,
+      sp: h.sp === 0 ? 0xff00 : h.sp,
+      iff1: 0,
+      iff2: 0,
+      im: 1,
+    },
+  });
+  if (!h.preserveNextRegs) applyNexLoaderDefaults(machine as unknown as NextMachine);
+  machine.border = h.border & 0x07;
+  for (const bank of image.banks) machine.loadBank(bank.bank, bank.data);
+  // Entry bank maps into 16K slot 3 (0xC000-0xFFFF): MMU slots 6/7 = pages bank*2, +1.
+  machine.writeNextReg(0x56, (h.entryBank * 2) & 0xff);
+  machine.writeNextReg(0x57, (h.entryBank * 2 + 1) & 0xff);
+  return {
+    machine: machine as unknown as Machine,
+    org: h.pc,
+    ramFloor: h.pc,
+    border: h.border,
+    boot: { source: 'nex', org: h.pc, file: given },
+    length: 0,
+  };
 }
 
 /** Read + decode a `.z80` snapshot onto a fresh ROM machine (RAM overlaid, ROM preserved). */
@@ -239,15 +320,21 @@ function loadTap(given: string, cwd: string, stage: string): LoadedMachine {
 }
 
 /** Read + load a raw `--bin` image at `org` into a fresh ROM machine (shares the RAM guard). */
-function loadBin(given: string, orgFlag: string | undefined, cwd: string, stage: string): LoadedMachine {
+function loadBin(
+  given: string,
+  orgFlag: string | undefined,
+  cwd: string,
+  stage: string,
+  profile: MachineProfile,
+): LoadedMachine {
   const org = orgFlag !== undefined ? parseAddress(orgFlag, stage) : DEFAULT_BIN_ORG;
   const bytes = readSourceFile(given, cwd, stage, 'binary');
-  const machine = loadBytesMachine(bytes, org);
+  const machine = loadBytesMachine(bytes, org, profile);
   return {
     machine,
     org,
     ramFloor: org,
-    border: DEFAULT_BORDER,
+    border: defaultBorderFor(machine),
     boot: { source: 'bin', org, file: given },
     length: bytes.length,
   };

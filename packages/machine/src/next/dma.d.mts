@@ -1,0 +1,37 @@
+import type { NextMachine } from "./next.mjs";
+export interface NextDmaState {
+  directionAtoB: boolean;
+  portAIsIO: boolean;
+  portBIsIO: boolean;
+  portAMode: number;
+  portBMode: number;
+  portAStart: number;
+  portBStart: number;
+  blockLength: number;
+  mode: number;
+  autoRestart: boolean;
+  ceWait: boolean;
+  prescaler: number;
+  timingA: number;
+  timingB: number;
+  readMask: number;
+  readSeq: string[];
+  readIndex: number;
+  pendingReadMask: boolean;
+  pending: string[];
+  addrA: number;
+  addrB: number;
+  transferred: number;
+  active: boolean;
+  statusEndOfBlock: boolean;
+  statusAtLeastOne: boolean;
+  nextTransferMaster: number;
+  periodMaster: number;
+  zilogMode: boolean;
+  transferring: boolean;
+}
+export function createDmaState(): NextDmaState;
+export function resetDmaState(dma: NextDmaState): void;
+export function readDmaPort(machine: NextMachine): number;
+export function writeDmaPort(machine: NextMachine, port: number, value: number): void;
+export function advanceDma(machine: NextMachine): void;

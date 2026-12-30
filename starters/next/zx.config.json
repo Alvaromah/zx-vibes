@@ -1,0 +1,10 @@
+{
+  "name": "__NAME__",
+  "entry": "src/main.asm",
+  "org": "0x8000",
+  "assembler": "builtin",
+  "outDir": "build",
+  "template": "next",
+  "machine": "zxnext",
+  "toolkit": "zx-vibes"
+}

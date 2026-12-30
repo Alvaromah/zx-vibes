@@ -13,6 +13,7 @@ generated `AGENTS.md`/`CLAUDE.md` playbook still governs everything:
 - [Assert beeper (sound) output](#assert-beeper-sound-output)
 - [Debug hangs](#debug-hangs)
 - [IM1 vs IM2 for games](#im1-vs-im2-for-games)
+- [ZX Spectrum Next projects](#zx-spectrum-next-projects)
 
 ## Create a game
 
@@ -144,6 +145,32 @@ The warm-up receives no scheduled scenario input. Once ready, input/checkpoint
 frames, counters, and delta/screen baselines restart at zero. In contrast,
 `--keys` frames on `run --state` are relative to each individual run invocation,
 not to the persisted session lifetime.
+
+## ZX Spectrum Next projects
+
+Start with `zxs new my-next --template next` (or `zxs new my-next --machine zxnext`),
+or set `"machine": "zxnext"` in `zx.config.json` (or pass `--machine zxnext`).
+Existing Next source: `zxs init --machine zxnext`. The loop is the same, with
+Z80N instructions, `.nex` output, Next video, AY/TurboSound/DAC audio, zxnDMA
+and v2 sessions:
+
+```bash
+zxs new my-next --template next
+zxs build --nex --json
+zxs state reset --machine zxnext --state .zxs/state.zxstate
+zxs run --state .zxs/state.zxstate --frames 120 --screenshot next.png --json
+zxs run --wav next.wav --frames 120 --json   # stereo 16-bit Next audio capture
+zxs screen --png screen.png --state .zxs/state.zxstate
+zxs preview --blank --machine zxnext
+```
+
+Next video features (palettes, ULA/ULANext, Layer 2, sprites, tilemap,
+LoRes/Timex, copper, raster splits) render through the same screenshot/screen
+paths, while `run --wav` captures AY/TurboSound, DAC, beeper/MIC and Pi audio
+as stereo 44.1 kHz WAV (preview audio remains beeper-only for Next). `zxs setup`
+installs the Next reference, `next-profile` skill (including the direct-boot
+IM 2 pattern) and the tested `next-copper-split` recipe. `screen --text` still
+OCRs the ULA bitmap only. Full guide: [`next.md`](next.md).
 
 ## Assert beeper (sound) output
 

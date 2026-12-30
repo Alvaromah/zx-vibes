@@ -5,8 +5,8 @@ an external authority or to a decision recorded here (constraint C5).
 
 ## Provenance enumeration
 
-`hardware` | `z80-spec` | `zexall` | `zexdoc` | `fuse` | `contract` | `manual` |
-`decision:<id>` | `UNKNOWN`
+`hardware` | `z80-spec` | `next-spec` | `zexall` | `zexdoc` | `fuse` | `contract` |
+`manual` | `decision:<id>` | `UNKNOWN`
 
 Every `UNKNOWN` must be resolved before its package is cut over, to one of:
 **ratify** (→ `decision:<id>`), **re-derive** (find external authority), or
@@ -2206,3 +2206,369 @@ are assembler misassemblies in the family ADR-0030 item 8 turned into diagnostic
 masked to 16 bits, `ei : ret` dropping the `ei`, an unclosed parenthesis, `bit 0,ixh`), three
 tape and snapshot core bugs found by running the cores, and conformance checks that can pass
 without running anything. They are in the review list with their reproductions.
+
+### ADR-0033 — ZX Spectrum Next as a second machine profile; Z80N opt-in ISA (2026-12-29)
+
+The user asked to update the project so it can be used with the ZX Spectrum Next.
+`COMPAT-Z80-001` pins the existing snapshots and machine to 48K, so Next is added as a
+second, opt-in **machine profile** (`machine: "zxnext"`) rather than replacing the 48K
+defaults. Scope is phased: M0 (DNA) + M1 (Z80N ISA) land first; Next hardware (2 MB/MMU,
+NextRegs, video, audio, `.nex`) follows in later slices.
+
+Decisions:
+
+1. *Z80N is opt-in on both the assembler and the CPU.* `assemble`/`disassemble` take
+   `target: "z80n"` (CLI `--target z80n`), and `@zx-vibes/cpu` `step()` takes
+   `cpu: "z80n"`. Defaults stay `z80`: the 48K ED-page NONI timing and the FUSE/zex gates
+   are unchanged. The assembler encoder consumes
+   `packages/asm/src/generated/z80n-opcodes-table.ts`, generated from
+   `dna/domain/z80n-opcodes.yaml` and drift-gated; the disassembler decodes Z80N under the
+   same target, and `ASM-ROUNDTRIP-001` gains a Z80N phase.
+2. *Authority and provenance.* Z80N facts cite the new `next-spec` provenance:
+   SpecNext Wiki "Extended Z80 instruction set" (oldid 42035) crossed against the T80N core
+   3.02.03 (`t80n_mcode.vhd` / `t80n.vhd`) as summarized by the Emulator Test Suites Z80N
+   note. Where the wiki table and prose disagree, the table is used and recorded here:
+   `NEXTREG A,n` (`ED C7`) takes 12 T (table) rather than the appendix's 17 T.
+3. *Flag/behaviour resolutions:* `ADD HL/DE/BC,A` clears `C` and preserves the other flags;
+   `ADD HL/DE/BC,nn` leaves all flags unchanged. `LDIX`/`LDDX`/`LDIRX`/`LDDRX`/`LDPIRX`
+   set the `LDI`-class flags (the core agrees with the 2025-01-25 observation, not the wiki
+   prose). `LDIRX`/`LDDRX`/`LDPIRX` follow the existing single-step repeat contract (one
+   iteration, PC rewind by 2, 21/16 T). `PUSH nn` uses the big-endian encoding and leaves
+   its low byte in `WZ` low. `LDWS` copies `(HL)` to `(DE)`, increments `L` and `D`, and
+   takes the flags of `INC D`.
+4. *NextReg interface in the CPU step contract.* Hardware NextRegs sit on their own bus;
+   since `step()` only sees `io`, `NEXTREG` uses the documented 0x243B (select) / 0x253B
+   (access) port pair on `io`. The M2 Next machine will map those ports to its NextReg file.
+5. *No NextZXOS ROM is bundled.* The copyright-restricted Next ROM will not be shipped; the
+   M2 profile will boot Next programs directly (`.nex`/`--bin`). `.z80` stays 48K-only; a
+   Next session will not silently export as `.z80`.
+
+**Consequences.** A project can assemble/disassemble/execute all 30 Z80N instructions and
+declare `target: "z80n"` without changing 48K behaviour. `COMPAT-Z80-001` remains true for
+the 48K profile; the Next profile is additive. `next-spec` joins the provenance enumeration
+in the conformance runner, coverage checker, provenance linter and external-suite validator.
+
+**Verification.** `dna/conformance/cpu/z80n-extended.json` (38 cases, wired through
+`run-cpu-exec-fixtures.mjs` via the optional `input.cpu` field), `dna/conformance/assembler/
+z80n.json` (assembler API fixture, `options.target: "z80n"`), the round-trip Z80N phase,
+the Z80N opcode domain check, the table drift gate, and the existing FUSE/zex/assembler/
+toolkit gates.
+
+### ADR-0034 — ZX Spectrum Next M2 core: NextMachine, MMU/NextRegs, `.nex`, machine profile (2026-12-29)
+
+Second phase of ADR-0033. Adds the machine core and toolkit profile so a Next
+program can be built, booted, run and inspected without the copyright-restricted
+NextZXOS ROM. Video layers, audio, DMA, copper and raster-accurate interrupts remain
+later slices.
+
+Decisions:
+
+1. *Machine surface.* `@zx-vibes/machine` exports `NextMachine`/`createNextMachine`
+   (plus MMU/NextReg/`.nex` helpers) beside the 48K `Machine`. `NextMachine` mirrors
+   the 48K public contract (`registers`, 64 KiB `memory` facade, `io`, `clock`,
+   `stepInstruction`, `runFrame`, `halted`, `eiDelay`, `tStatesTotal`, `frames`,
+   `romTop`, `reset`) and adds `profile: "zxnext"`, `ram` (2 MiB), `nextRegs`,
+   `get/writeNextReg`, `loadBank`, `readPage`/`writePage`, `frameTStates`,
+   `cpuClockHz`, `isInterruptActive`. Both machines expose `profile` (`"48k"` on the
+   48K `Machine`) and `frameTStates`.
+2. *Memory/MMU.* 2 MiB backing store: pages 0..223 user RAM, 224..254 reserved
+   (read 0, writes ignored), 255 ROM (slots 0/1 read the optional 16 KiB ROM, writes
+   ignored). Eight 8 KiB slots via NextRegs 0x50-0x57, reset `[FF,FF,10,11,4,5,0,1]`
+   (SpecNext Wiki Memory map). `machine.memory` is a Proxy over the live slots so
+   CPU/toolkit byte accesses remain coherent with aliasing; `slice`/`subarray`
+   return window copies, `set` writes through the window.
+3. *NextRegs.* Ports 0x243B (select) / 0x253B (access); Z80N `NEXTREG` drives the
+   same pair. M2 makes 0x07 (turbo 3.5/7/14/28 MHz) and 0x50-0x57 (MMU) functional;
+   all other registers are raw 8-bit R/W storage reset to 0 with side effects
+   deferred. Reserved turbo bits are masked.
+4. *Timing/interrupts.* Base frame 69888 T; CPU frame length `69888 × multiplier`
+   CPU T-states; interrupt window 32 base T scaled by the multiplier from the frame
+   start; shared `acceptInterrupt` sequence; direct-boot reset registers are the Z80
+   reset values with IM 1, PC 0x8000, SP 0xFF00, IFF1/2=0. Writing turbo rescales
+   the frame-relative clock by the multiplier ratio. M2 has no ULA contention for
+   the Next profile (the `.nex` loader disables it; native Next RAM is uncontended),
+   and raster line interrupts are deferred to the raster slice.
+5. *No ROM.* Direct boot only: no NextZXOS ROM is shipped; `.nex` loading screens
+   are skipped; the entry bank maps into 0xC000-0xFFFF. A `.nex` SP of 0 is treated
+   as unspecified (`0xFF00`). `.z80` snapshots remain 48K-only; exporting a Next
+   session as `.z80` fails loud. `build --nex` requires `machine: "zxnext"` and
+   `--tap/--z80/--scr` require `machine: "48k"` (explicit error otherwise).
+   `.nex` write emits V1.2 without loading screens/palette (flags 0x80); read
+   supports V1.0-V1.2 and rejects V1.3 and malformed headers loudly.
+6. *Toolkit profile.* `zx.config.json` gains `machine: "48k" | "zxnext"` (alias
+   `next`), env `ZXS_MACHINE`, and a `--machine` flag; default stays `48k`.
+   `resolveObserveMachine`/run/state/build/doctor honor it; Z80N assembly is used
+   for `zxnext`; new `--nex` machine source and `state export --nex`; `.zxstate`
+   stays v1 for 48K and gains a v2 envelope for Next (profile, registers,
+   NextRegs/MMU, sparse non-zero 8 KiB RAM pages) while reading v1. Hang heuristics
+   that assume a 48K ROM (`pc-in-rom`, `rom-error`, low-SP) are disabled for Next.
+   MCP tools accept `machine` and `nex`. The preview player/profile propagation is
+   limited to what M2 can render (the 48K ULA view; Next layers wait for M3).
+
+**Verification.** `dna/conformance/machine/next-machine.json` (12 cases via
+`run-next-fixtures.mjs`) and `dna/conformance/formats/next-nex.json` (14 cases via
+`run-nex-fixtures.mjs`), the toolkit config/session/boot/state/build/formats tests,
+the existing 48K gates, and CLI smoke (`zxs build --nex` / `run --nex` / `state
+reset --state` / `state export --nex`).
+
+### ADR-0035 — ZX Spectrum Next M3 video: palettes, ULA/ULANext, Layer 2, compositor (2026-12-29)
+
+Third phase of ADR-0033. Adds the "seeing the screen" slice: Next palette RAM and
+register protocol, clip windows, standard ULA + ULANext, Layer 2 in 256×192×8,
+320×256×8 and 640×256×4 modes, the ULA/Layer 2 compositor, border colour and the
+toolkit rendering hooks. Sprites, tilemap, LoRes, Timex modes, ULA+, copper and
+raster interrupts remain later slices.
+
+Decisions:
+
+1. *Palette RAM and direct-boot seeding.* Hardware palette RAM powers up all-zero,
+   but the direct-boot profile runs no NextZXOS/nexload ROM. Reset seeds the
+   nexload defaults (ULA first palette = the 16-byte `DefaultPalette` table
+   repeated, Layer 2 first and Sprites first = identity RRRGGGBB); the other
+   banks stay zero. `NextMachine` reset NextRegs use the hardware soft-reset video
+   values (`NEXT-VIDEO-RESET-001`); `applyNexLoaderDefaults` reproduces nexload's
+   `.nex` boot block (`0x12=9`, `0x13=12`, `0x15=1`, `0x4A=0`, clips, palettes)
+   and is applied by the toolkit loader/preview boot for `preserveNextRegs=0` and
+   for direct-boot Next sessions.
+2. *ULA scope.* Standard ULA and ULANext are rendered from bank 5 (or shadow bank
+   7 via 0x69 bit 6 / port 0x7FFD bit 3) with the Next palette mapping and global
+   transparency; ULA clip window and output disable are honored. Timex modes,
+   ULA+, LoRes and half-pixel ULA scrolling are deferred.
+3. *Layer 2 geometry and output policy.* Layer 2 modes follow the wiki: 256×192×8
+   at global (32,32)..(287,223) linear, 320×256×8 transposed, 640×256×4
+   transposed with half-width pixels. Scroll is toroidal; clip X doubles in 320
+   mode and quadruples in 640 mode; palette offset, 9-bit colours, global
+   transparency (0x14 = high 8 bits of the 9-bit colour) and the priority bit are
+   implemented. `renderNextFrame` always emits the 256×192 standard active window
+   (global (32,32)..(287,223)); 320 mode is cropped to that window and 640 mode
+   samples the left half-width pixel of each global column. The right half-pixel
+   is still available via `sampleLayer2Pixel`.
+4. *Compositor.* Priority codes 0..5 are reduced to Layer-2-above-ULA or
+   ULA-above-Layer-2 with sprites/tilemap absent; 6/7 blend per 3-bit channel
+   (add, or add-5, clamped 0..7), fall back to the opaque layer when one is
+   transparent, and honour the Layer 2 priority bit on top. All-transparent shows
+   the 0x4A fallback colour. 3-bit channels map to 8-bit as
+   `round(c*255/7)`.
+5. *Ports and later slices.* Even-port writes set the 0..7 border (Next reset
+   black); port 0x123B bit 1 is mirrored to 0x69 bit 7 and 0x7FFD bit 3 is
+   mirrored to 0x69 bit 6. Port 0x123B paging (bits 0/2/3/4/6-7) is deferred; so
+   are sprites, tilemap, LoRes, ULA+, copper and raster interrupts.
+6. *Toolkit integration.* `readScreenImage` reads the ULA bank 5/7 image for
+   `zxnext`; `renderMachineScreen` dispatches to the Next compositor; `screen`,
+   `run --screenshot`, `verify`, MCP `zx_screen`, the preview player (including
+   the bundled player rebuild) and Next `screenDiff` snapshots render the
+   compositor and border palette. OCR/`--attrs` remain ULA-bitmap based. `gfx`
+   stays a 48K data decoder.
+
+**Verification.** `dna/conformance/screen/next-video.json` (36 cases via
+`run-next-video-fixtures.mjs`), the next-machine/nex fixtures, toolkit Next video
+tests, the 48K regression gates, and CLI/preview smoke.
+
+### ADR-0036 — ZX Spectrum Next M4 advanced video: sprites, tilemap, copper, raster interrupts (2026-12-29)
+
+Fourth phase of ADR-0033, extending ADR-0035's video basics with the remaining
+display layers and raster machinery, plus the toolkit integration needed for
+"seeing the screen" with sprites/tilemap and raster splits.
+
+Decisions:
+
+1. *Sprites.* Implement 128 sprites with five attribute bytes, 16 KiB pattern
+   memory (8-bit 256-byte slots, 4-bit 128-byte halves with N6 as the LSB of the
+   7-bit pattern number), NextReg 0x34-0x39 / 0x75-0x79 and port
+   0x303B/0x57/0x5B upload, 512x512 wrapping coordinates, 1x/2x/4x/8x scale,
+   rotate-then-mirror orientation, palette offset, transparency before offset,
+   sprite palette selection, over-border/clip rules, sprite 0 vs 127 topmost and
+   relative composite/unified anchors. Collision/max status is updated by
+   `renderNextFrame` (active window) and direct sampler calls; the hardware
+   per-line time-budget engine is approximated by counting active sprite rows and
+   flagging collisions on rendered pixels (documented as `NEXT-ADV-SPRITE-STATUS-001`).
+2. *Tilemap.* Implement bank 5/bank-7 block-RAM reads with wrap, 40/80 columns,
+   map attrs/no attrs + 0x6C, 256/512 tiles, 4-bit tiles and 1-bit text mode,
+   rotate-then-mirror transforms, palette offset/secondary palette, 0x4C/0x14
+   transparency, toroidal 9-bit X / 8-bit Y scroll, clip scaling, per-tile vs
+   forced ULA priority and mixing with ULA into the combined U layer (including
+   `0x68` bit 0 stencil mode). 80-column modes sample the left half-width column
+   in the 256x192 output; the right column is exposed by `sampleTilemapPixel`.
+3. *Compositor.* Compose U (ULA/LoRes/Timex mixed with tilemap), L (Layer 2) and
+   S (sprites) with the six 0x15 orders, Layer 2 priority colour on top, blend
+   modes 6/7 with the 0x68 bits 6-5 source selection (ULA, ULA/tilemap mix,
+   tilemap, or none), and fallback 0x4A. Border-area sprites/tilemap outside the
+   fixed 256x192 active window are only visible through sampling APIs; border
+   colour remains `nextBorderRgb`.
+4. *LoRes/Radastan and Timex.* LoRes (0x15 bit 7) replaces the ULA picture with
+   128x96 pixels scaled 2x2 using the ULA palette/clip/transparency/border; both
+   256-colour (two 6 KiB halves of bank 5) and Radastan 16-colour modes (two
+   screens selected by the XOR of 0x6A bit 4 and port 0xFF bit 0, offset bits
+   3-0) with 0x32/0x33 dot/line toroidal scroll. Timex modes use 0x69 low six
+   bits = port 0xFF bits 5:0: screen 1 bitmap at +0x2000, hi-colour interleaved
+   attributes at +0x2000, and hi-res 512x192 interleaved bitmaps with synthesized
+   bright attribute and complement border; ULA shadow wins over Timex modes.
+   Port 0xFF bit 6 latches interrupt disable until reset. ULA+ stays deferred.
+5. *Layer 2 paging.* Implement port 0x123B bits 7-6 third/48K selection, bit 3
+   shadow base 0x13, bit 2 read enable, bit 0 write enable, bit 1 visibility
+   mirror into 0x69 bit 7, and bit 4 relative bank-offset writes (bits 2-0);
+   mapped reads/writes bypass the MMU in the mapped range while display Layer 2
+   always uses 0x12. Read returns the last written port value.
+6. *Copper.* Implement 2 KiB copper instruction memory with NextReg 0x60/0x61/
+   0x62/0x63, WAIT/MOVE/NOP/HALT, control modes 0-3 (same-mode writes only move
+   the address high bits), mode-3 frame reset at line number 0, WAIT compared on
+   the video-dot timeline with line numbers including 0x64, and MOVEs routed
+   through normal NextReg writes. Execution advances with the raster timeline at
+   CPU instruction boundaries/base-T granularity (not the hardware 28 MHz
+   sub-dot timing), with a bounded per-advance instruction guard.
+7. *Raster model and interrupts.* Keep the M2 48K timing shape (312 lines x 448
+   dots = 139,776 dots, 69,888 base T-states; wide area frame lines 32..287,
+   display area 64..255). Line numbers follow `(frameLine - 64 + 0x64) mod 312`;
+   0x64 changes latch at display row 0 (frame line 64). Frame interrupt window
+   0..32 base T with 0x22 bit 2 disable; line interrupt window is the last 32
+   base T before the target frame line (0x22 bit 1 enable, bit 0 + 0x23 line
+   value, values >=312 never match). 0x22 read bit 7 reflects signal active.
+   Toolkit and Next loops accept each distinct active window instead of one
+   interrupt per frame, so line and frame interrupts both work; the `intTaken`
+   flag resets only when the signal leaves the active window.
+8. *Raster snapshots.* At each display line start the timeline snapshots
+   NextRegs, palette RAM, clip windows, sprite attributes and border; the
+   compositor renders each line from its snapshot when present, so copper and
+   line-interrupt register/palette/sprite changes split the screen per scanline.
+   RAM/pattern/tilemap contents are shared final state and mid-line changes take
+   effect on the next line. Snapshots are not persisted in `.zxstate`; v2 state
+   now carries sprites, copper memory/state, videoDots, line-offset and 0x123B
+   configuration/offset fields (backward compatible with M3 v2 files).
+9. *Limits.* ULA+ (0x68 bit 3 / ports 0xBF3B/0xFF3B) is deferred; sprite max/line
+   exact engine budget, 28 MHz sub-dot copper timing, mid-line copper/write
+   capture, border-area compositing, mid-frame RAM/pattern mutation rendering,
+   and serialization of line snapshots are documented approximations.
+
+**Verification.** `dna/conformance/screen/next-advanced-video.json` (88 cases via
+`run-next-advanced-video-fixtures.mjs`), existing next-machine/nex/next-video
+fixtures, toolkit Next advanced video tests, 48K regression gates, and CLI/preview
+smoke.
+
+### ADR-0037 — ZX Spectrum Next M5 audio and DMA: AY/TurboSound, DACs, mixer, zxnDMA, capture (2026-12-29)
+
+Fifth phase of ADR-0033. Adds the Next audio subsystem and DMA engine so Next
+programs can make sound (three PSGs, four 8-bit DAC cards, beeper/MIC bits and
+the Pi baseline), use zxnDMA/Zilog DMA for memory and I/O transfers, and capture
+deterministic stereo WAV output from `run --wav`.
+
+1. *AY/TurboSound.* Three AY-3-8910/YM2149-compatible PSGs share ports
+   `0xFFFD` (address/read + Turbosound select/pan), `0xBFFD` (data write) and
+   `0xBFF5` (chip id + register address). The PSG clock is 1.75 MHz (28 MHz / 16)
+   and internal counters tick at 218,750 Hz (28 MHz / 128). NextReg `0x06` bits
+   1-0 select YM/ZXN (`00`/`10`), AY-3-8910 (`01`), or hold-reset (`11`); entering
+   or leaving hold resets the chip registers (`R7` = `0xFF` disabled active-low).
+   Register reads in YM mode return the full byte; AY mode masks period/volume/
+   noise/envelope fields to their implemented widths and aliases addresses 16-31
+   to the low nibble. Volume tables are the 16-entry AY table vs the 32-entry YM
+   logarithmic table (fixed volume `v` uses index `2v+1`). Tone periods of 0/1
+   behave as 1 tick; noise uses the 17-bit LFSR with feedback `bit0 XOR bit3`
+   and output `bit0` (seed 1, verified AY/YM algorithm), clocked at half the tone
+   tick rate with R6 period 0/1 = 1; envelopes use the 16 shapes and 32 steps,
+   restarting on R13 writes. `0x08` bit 1 enables TurboSound: `0xFFFD` bit 7=1
+   with bits 4-2=`111` selects chip (`11`=PSG0, `10`=PSG1, `01`=PSG2, `00` treated
+   as PSG0 following Klive) and sets per-chip pan (bit6 left, bit5 right). With
+   TurboSound off chip selection and pan are frozen and only the selected chip is
+   audible. `0x08` bit 5 selects ACB vs ABC stereo; `0x09` bits 5/6/7 enable mono
+   for PSG0/PSG1/PSG2 respectively; `0x84` bit 0 enables the AY ports. The unused
+   `applyChipSelect` helper is not part of the public surface.
+2. *DACs.* Four 8-bit channels A/B (left) and C/D (right) rest at `0x80` and are
+   enabled by `0x08` bit 3 (disabling resets them to rest). Port decode follows
+   low-byte enables in `0x84`: Soundrive mode 1 (`1F`=A, `0F`=B, `4F`=C, `5F`=D,
+   bit 1), Soundrive mode 2 (`F1`=A, `F3`=B, `F9`=C, `FB`=D, bit 2), Profi Covox
+   (`3F`=A, `5F`=D, bit 3), Covox (`0F`=B, `4F`=C, bit 4), Pentagon/ATM (`FB`=A+D
+   only when Soundrive mode 2 is off, bit 5), GS Covox (`B3`=B+C, bit 6), and
+   SpecDrum (`DF`=A+D, bit 7). NextReg mirrors `0x2C`=B, `0x2D`=A+D and `0x2E`=C
+   update channels without the `0x84` card enables but still require `0x08` bit 3;
+   reads of those registers belong to the I2S/Pi peripheral and are not modeled as
+   DAC reads.
+3. *Mixer and PCM policy.* Each stereo side sums EAR (`0xFE` bit 4, 512), MIC
+   (`0xFE` bit 3, 128), AY (0..2295), DACs (`(A+B)*4` / `(C+D)*4`, 0..2040) and
+   the Pi baseline (512): silence is 1536. `0x06` bit 6 with `0x08` bit 4 mutes
+   EAR/MIC for the internal speaker-only path; `0x08` bit 0 (issue 2) mutes MIC
+   in the mix. PCM mapping is a project decision: `clamp16((sum - 1536) * 4)`
+   with no filtering. Next `run --wav` writes interleaved stereo 16-bit PCM at
+   44.1 kHz over a global 28 MHz master-clock sample grid spanning the whole run
+   (`sampleCount = floor(durationMaster * rate / 28e6)`), replaying capture events
+   (AY/register writes, DAC ports/NextRegs, audio controls, beeper bits) at their
+   master timestamps from a snapshot taken at capture start. 48K WAV remains the
+   existing mono beeper stream.
+4. *DMA.* zxnDMA at low-byte `0x6B` (exact block length) and Zilog mode at `0x0B`
+   (block length + 1), gated by `0x82` bit 5 and `0x85` bit 1. Implements WR0-WR6,
+   LOAD/ENABLE/DISABLE/CONTINUE/RESET, status `00E1101T`, read mask `0xBB`/read
+   sequence `0xA7`/status-only `0xBF`, port A/B memory vs IO, increment/decrement/
+   fixed address modes, continuous/burst modes, WR2 prescaler (one byte every
+   `32 * P` master cycles), WR5 auto restart, and 16-bit addresses with
+   `blockLength+1` wrapping in Zilog mode. Synchronous blocks (continuous or burst
+   with prescaler 0) complete inside ENABLE at instruction granularity; timed
+   bursts schedule each byte at its master timestamp and advance from the video
+   timeline, with audio events stamped at the scheduled time. DMA writes to its own
+   port during a transfer are ignored. CE/WAIT bus handshaking is not modeled
+   (transfers are never stalled by contention).
+5. *State and compatibility.* `.zxstate` v2 optionally carries M5 audio (AY chip
+   registers/generators/selected/pans/ticks, DAC channels, beeper bits) and DMA
+   controller state; missing fields leave the reset defaults, so M2-M4 files remain
+   readable. Next stays an opt-in profile and 48K behavior is unchanged. Preview
+   audio remains the 48K beeper model for Next as well (a documented limit, not a
+   silent claim); capture/WAV exposes the full Next mixer output.
+
+**Limits.** AY and audio control effects take effect at CPU-instruction/video-dot
+boundaries (28 MHz master derived from `videoDots`), not sub-instruction cycle
+exactness; DAC outputs have no analog filtering; I2S/Pi reads (`0x2C`-`0x2E`) are
+not modeled; DMA CE/WAIT and bus contention stalls are omitted; preview player
+audio is beeper-only for Next. No NextZXOS ROM is bundled.
+
+**Verification.** `dna/conformance/audio/next-audio-dma.json` (44 cases via
+`run-next-audio-fixtures.mjs`), `NEXT-AUDIO-DMA-001` coverage row, toolkit
+`tests/next-audio.test.ts`, existing Next M2-M4 and 48K regression gates.
+
+### ADR-0038 — ZX Spectrum Next M6 scaffolding and knowledge pack (2026-12-29)
+
+Sixth and final planned Next slice of ADR-0033. Makes the Next profile
+discoverable and testable from project creation through the embedded knowledge
+pack, without changing the 48K defaults.
+
+1. *Next starter.* `starters/next/` is a playable Next skeleton (embedded into
+   `packages/toolkit/src/scaffold/templates.ts` by `gen-scaffold-templates` and
+   pinned by `check:templates`): Z80N `SWAPNIB`/`MIRROR`/`NEXTREG`, fallback
+   colour + copper raster split, and a direct-boot IM 2 frame-interrupt handler
+   (map RAM page `0x20` at `0x0000`, vector at `0x00FF` for I=0/data-bus `0xFF`,
+   increment a frame counter, `EI`/`RETI`). The starter's smoke spec declares
+   `"machine": "zxnext"` and verifies green out of the box. `zxs new <name>
+   --template next` (or `--machine zxnext`, which defaults the template to
+   `next`) emits `zx.config.json` with `"machine":"zxnext"`, `src/main.asm`,
+   Next smoke suite, Next `AGENTS.md`/`CLAUDE.md` playbook, and `.gitignore`
+   (no 48K `lib/`); conflicting `--template game/platformer --machine zxnext`
+   fails loud. `zxs init --machine zxnext` writes a Next config, a
+   self-contained Next smoke entry/spec with `machine:"zxnext"`, and the Next
+   playbook. Default `new`/`init` behavior for 48K remains byte-compatible.
+2. *Per-spec machine override.* Test specs accept an optional `machine`
+   (`48k`|`zxnext`) that overrides the project/CLI profile for that spec's
+   assembler target and machine boot. This lets the CI-gated knowledge-pack
+   recipe corpus run Next recipes without requiring a project config, and keeps
+   invalid machine values loud. Documented in `recipes-and-assertions.md`
+   `REC-PROD-SPEC-003`.
+3. *Knowledge pack Next slice.* `gen-knowledge-pack` now maps the Next domain
+   DNA into the installed reference: `z80n-opcodes.md`, `nex-format.md`,
+   `next-machine.md`, `next-video.md`, `next-advanced-video.md` and
+   `next-audio.md` (all generated with the standard provenance banner). A new
+   `skills/next-profile.md` skill teaches when to target the profile, the
+   direct-boot IM 2 pitfall, build/test/observe/audio workflow, and the
+   documented limits, citing those references. A new CI-tested recipe
+   `recipes/next-copper-split/` proves Z80N + NextReg fallback/copper + IM 2
+   under the `zxnext` profile, and is gated by `tests/recipes.test.ts`. The
+   `zxs setup` playbook/skill text now describes 48K and Next and lists the
+   Next reference/skill/recipe; `examples/` remains the only deferred pack item.
+4. *Compatibility and limits.* The Next starter/skill documents that direct
+   boot has no NextZXOS ROM ISR (use IM 2 or raster interrupt setup; never assume
+   `IM 1` reaches a ROM handler), and repeats the M2-M5 limits (48K timing
+   shape, ULA+ deferred, sub-dot timing approximations, DMA CE/WAIT, I2S/Pi,
+   preview audio beeper-only, no ROM). The 48K default scaffold, playbook facts
+   and knowledge pack remain additive; no 128K/non-Next AY knowledge is claimed.
+
+**Verification.** Toolkit `tests/scaffold.test.ts` (Next template and
+`init --machine zxnext` verify green), `tests/recipes.test.ts` (all recipes
+including `next-copper-split` green under the DSL, Next references/skills
+present), `tests/setup.test.ts` (Next references/skill/recipe installed),
+`pnpm run gen:scaffold-templates`, `pnpm run gen:knowledge-pack`, and
+`check:drift` (template/knowledge-pack drift). M2-M5 machine conformance and
+48K regression gates remain green.

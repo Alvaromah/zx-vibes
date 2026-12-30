@@ -9,7 +9,17 @@
 //
 // Pure and DOM-free: no `node:` imports, so tsup can bundle it for the browser.
 
-import { instantLoad, readZ80, type Machine } from '@zx-vibes/machine';
+import {
+  applyNexLoaderDefaults,
+  createNextMachine,
+  instantLoad,
+  NEXT_RESET_REGISTERS,
+  readNex,
+  readZ80,
+  type Machine,
+  type NextMachine,
+} from '@zx-vibes/machine';
+import type { MachineProfile } from '../config/config.js';
 import { z80SnapshotProblem } from '../runtime/z80-check.js';
 import {
   loadTypeSchedule,
@@ -27,7 +37,7 @@ export const RAM_BASE = 0x4000;
 const MEMORY_END = 0x10000;
 
 /** A program the player can boot (the server's PreviewProgram kinds). */
-export type PlayerProgramKind = 'blank' | 'bin' | 'z80' | 'tap' | 'tzx';
+export type PlayerProgramKind = 'blank' | 'bin' | 'nex' | 'z80' | 'tap' | 'tzx';
 
 /** A booted, not yet running, player machine plus how to drive it. */
 export interface BootedProgram {
@@ -71,7 +81,9 @@ export function bootPreviewProgram(
   bytes: Uint8Array,
   org: number,
   rom: Uint8Array,
+  profile: MachineProfile = '48k',
 ): BootedProgram {
+  if (profile === 'zxnext') return bootNextProgram(kind, bytes, org);
   switch (kind) {
     case 'blank':
       return { machine: createPreviewMachine(bootMemory(rom)), border: 7, status: 'blank 48K', tape: null, autotype: null };
@@ -85,6 +97,56 @@ export function bootPreviewProgram(
     default:
       throw new Error(`unsupported program kind "${String(kind)}"`);
   }
+}
+
+function bootNextProgram(kind: PlayerProgramKind, bytes: Uint8Array, org: number): BootedProgram {
+  if (kind === 'blank') {
+    const machine = createNextMachine({ registers: { ...NEXT_RESET_REGISTERS } });
+    applyNexLoaderDefaults(machine as unknown as NextMachine);
+    return { machine: machine as unknown as Machine, border: 0, status: 'blank Next', tape: null, autotype: null };
+  }
+  if (kind === 'bin') {
+    const problem = ramFitProblem(org, bytes.length);
+    if (problem !== undefined) throw new Error(`the binary does not fit RAM: ${problem}`);
+    const machine = createNextMachine({ registers: { ...NEXT_RESET_REGISTERS, pc: org & 0xffff } });
+    applyNexLoaderDefaults(machine as unknown as NextMachine);
+    machine.memory.set(bytes, org & 0xffff);
+    return {
+      machine: machine as unknown as Machine,
+      border: 0,
+      status: `Next program @ ${hex(org & 0xffff)}`,
+      tape: null,
+      autotype: null,
+    };
+  }
+  if (kind === 'nex') {
+    const image = readNex(bytes);
+    const h = image.header;
+    if (h.pc === 0) throw new Error('the .nex header PC is 0 (load-only program has no entry point)');
+    const machine = createNextMachine({
+      registers: {
+        ...NEXT_RESET_REGISTERS,
+        pc: h.pc,
+        sp: h.sp === 0 ? 0xff00 : h.sp,
+        iff1: 0,
+        iff2: 0,
+        im: 1,
+      },
+    });
+    if (!h.preserveNextRegs) applyNexLoaderDefaults(machine as unknown as NextMachine);
+    machine.border = h.border & 0x07;
+    for (const bank of image.banks) machine.loadBank(bank.bank, bank.data);
+    machine.writeNextReg(0x56, (h.entryBank * 2) & 0xff);
+    machine.writeNextReg(0x57, (h.entryBank * 2 + 1) & 0xff);
+    return {
+      machine: machine as unknown as Machine,
+      border: h.border,
+      status: `.nex @ ${hex(h.pc)}`,
+      tape: null,
+      autotype: null,
+    };
+  }
+  throw new Error(`a .${kind} image is 48K-only; switch to --machine 48k or preview a .nex`);
 }
 
 function bootBin(bytes: Uint8Array, org: number, rom: Uint8Array): BootedProgram {

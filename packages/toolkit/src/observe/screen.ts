@@ -7,7 +7,15 @@
 // image is exactly the `.scr` layout and the input to the framebuffer renderer,
 // screen-render.md SCREEN-FRAMEBUFFER-001), so nothing here needs to change.
 
-import { attributeAddress, displayByteAddress, type Machine } from '@zx-vibes/machine';
+import {
+  attributeAddress,
+  displayByteAddress,
+  readUlaImage,
+  renderNextFrame,
+  type Machine,
+  type NextMachine,
+  type NextRgbaImage,
+} from '@zx-vibes/machine';
 import { DISPLAY_FILE_BASE, flashPhase, pixelColorIndex } from '@zx-vibes/ula';
 import { romBootMemory } from '../runtime/rom.js';
 
@@ -34,13 +42,19 @@ export interface ScreenSummary {
   hash: string;
 }
 
-/** Capture the 6912-byte screen image (display file + attribute file) from memory. */
+/**
+ * Capture the 6912-byte ULA screen image (display file + attribute file): from
+ * 48K memory 0x4000-0x5AFF, or from the Next ULA source bank (5, or shadow 7)
+ * when the machine profile is zxnext.
+ */
 export function readScreenImage(machine: Machine): Uint8Array {
+  if (machine.profile === 'zxnext') return readUlaImage(machine as NextMachine);
   return machine.memory.slice(SCREEN_BASE, SCREEN_BASE + SCREEN_IMAGE_SIZE);
 }
 
 /** Count 8×8 character cells with at least one set bitmap pixel (uses the interleaved decode). */
 export function nonBlankCells(machine: Machine): number {
+  if (machine.profile === 'zxnext') return nonBlankCellsImage(readScreenImage(machine));
   let count = 0;
   for (let cellY = 0; cellY < 24; cellY += 1) {
     for (let cellX = 0; cellX < 32; cellX += 1) {
@@ -77,11 +91,15 @@ export function hashBytes(bytes: Uint8Array): string {
 /** Build the run envelope's minimal `screen` summary. */
 export function summarizeScreen(machine: Machine, border: number): ScreenSummary {
   const image = readScreenImage(machine);
+  const hash =
+    machine.profile === 'zxnext'
+      ? hashBytes(renderNextFrame(machine as NextMachine, { frame: 0 }).data)
+      : hashBytes(image);
   return {
     border,
     nonBlankCells: nonBlankCells(machine),
     attrNonBlank: attrNonBlankCount(image),
-    hash: hashBytes(image),
+    hash,
   };
 }
 
@@ -184,6 +202,18 @@ export interface RgbaImage {
   height: number;
   /** Length `width * height * 4`; alpha is always 255 (opaque). */
   data: Uint8Array;
+}
+
+/**
+ * Render a machine's current display to RGBA: the 48K 6912-byte framebuffer, or
+ * the Next compositor (ULA/ULANext + Layer 2, 256x192 active window) for zxnext.
+ */
+export function renderMachineScreen(machine: Machine, frame = 0): RgbaImage {
+  if (machine.profile === 'zxnext') {
+    const next = renderNextFrame(machine as NextMachine, { frame }) as NextRgbaImage;
+    return { width: next.width, height: next.height, data: next.data };
+  }
+  return renderRgbaImage(readScreenImage(machine), frame);
 }
 
 /**

@@ -137,7 +137,13 @@ function rot(op, v, f) {
  *   write's bus cycle still happens and is timed. Default 0: all memory writable.
  * @returns {{ registers: Record<string, number>, tStates: number }}
  */
-export function step({ registers: reg, memory, io, clock, romTop = 0 }) {
+export function step({ registers: reg, memory, io, clock, romTop = 0, cpu = "z80" }) {
+  // Z80N (ZX Spectrum Next) extended instructions are opt-in (ADR-0033): the
+  // default `cpu: "z80"` keeps the classic Z80 ED-page NONI behaviour, so the
+  // FUSE/zex oracles and the 48K machine are unchanged. Under `cpu: "z80n"` the
+  // Next opcodes at the otherwise-undefined ED slots execute per
+  // dna/domain/z80n-opcodes.yaml. NEXTREG is modelled as the hardware-visible
+  // select/write port pair (0x243B/0x253B) on the host io contract.
   // A memory bus cycle: notify the legacy per-access hook and the M-cycle hook
   // (carrying the cycle length t: 4 for an M1 opcode fetch, 3 for an operand or
   // data access). Both are optional; absent clock => no calls (no-clock oracle).
@@ -470,6 +476,155 @@ export function step({ registers: reg, memory, io, clock, romTop = 0 }) {
 
   // ---- ED-prefixed opcodes ----
   function stepED(eop) {
+    const z80n = cpu === "z80n";
+    const ldiClassFlags = (val, bc) => {
+      const nn = (reg.a + val) & 0xff;
+      reg.f = (reg.f & (S | Z | C)) | (bc !== 0 ? PV : 0) |
+        ((nn & 0x02) ? F5 : 0) | ((nn & 0x08) ? F3 : 0);
+    };
+    if (z80n) {
+      if (eop === 0x23) { // SWAPNIB
+        reg.a = ((reg.a & 0x0f) << 4) | ((reg.a >> 4) & 0x0f);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x24) { // MIRROR A
+        let v = reg.a, r = 0;
+        for (let i = 0; i < 8; i += 1) r = (r << 1) | ((v >> i) & 1);
+        reg.a = r;
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x27) { // TEST n: flags as AND A,n; A unchanged
+        const res = reg.a & fetch();
+        reg.f = (res & S) | (res === 0 ? Z : 0) | (res & (F5 | F3)) | H | parity(res);
+        return { registers: reg, tStates: 11 };
+      }
+      if (eop >= 0x28 && eop <= 0x2c) { // BSLA/BSRA/BSRL/BSRF/BRLC DE,B
+        const de = get16("d", "e");
+        const shift = reg.b & 31;
+        let res;
+        if (eop === 0x28) res = shift >= 16 ? 0 : (de << shift) & 0xffff;
+        else if (eop === 0x29) {
+          const signedDe = de & 0x8000 ? de - 0x10000 : de;
+          res = shift >= 16 ? (de & 0x8000 ? 0xffff : 0) : (signedDe >> shift) & 0xffff;
+        } else if (eop === 0x2a) res = shift >= 16 ? 0 : (de >>> shift) & 0xffff;
+        else if (eop === 0x2b) res = shift >= 16 ? 0xffff : (~((~de & 0xffff) >>> shift)) & 0xffff;
+        else { const s = reg.b & 15; res = s === 0 ? de : ((de << s) | (de >>> (16 - s))) & 0xffff; }
+        set16("d", "e", res);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x30) { // MUL D,E
+        set16("d", "e", (reg.d * reg.e) & 0xffff);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop >= 0x31 && eop <= 0x33) { // ADD HL/DE/BC,A (clears carry, keeps other flags)
+        const pair = eop === 0x31 ? ["h", "l"] : eop === 0x32 ? ["d", "e"] : ["b", "c"];
+        set16(pair[0], pair[1], (get16(pair[0], pair[1]) + reg.a) & 0xffff);
+        reg.f &= ~C;
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop >= 0x34 && eop <= 0x36) { // ADD HL/DE/BC,nn (flags unchanged, WZ=nn)
+        const lo = fetch(), hi = fetch();
+        const nn = (hi << 8) | lo;
+        const pair = eop === 0x34 ? ["h", "l"] : eop === 0x35 ? ["d", "e"] : ["b", "c"];
+        set16(pair[0], pair[1], (get16(pair[0], pair[1]) + nn) & 0xffff);
+        reg.memptr = nn;
+        return { registers: reg, tStates: 16 };
+      }
+      if (eop === 0x8a) { // PUSH nn (big-endian immediate: ED 8A high low)
+        const hi = fetch(), lo = fetch();
+        const sp = (reg.sp - 2) & 0xffff;
+        wr(sp + 1, hi); wr(sp, lo); reg.sp = sp;
+        reg.memptr = (reg.memptr & 0xff00) | lo;
+        return { registers: reg, tStates: 23 };
+      }
+      if (eop === 0x90) { // OUTINB: OUT (BC),(HL); HL++; B unchanged
+        const hlAddr = getHL();
+        io.write(get16("b", "c"), rd(hlAddr));
+        set16("h", "l", (hlAddr + 1) & 0xffff);
+        return { registers: reg, tStates: 16 };
+      }
+      if (eop === 0x91) { // NEXTREG n,m
+        const regno = fetch(), val = fetch();
+        io.write(0x243b, regno); io.write(0x253b, val);
+        return { registers: reg, tStates: 20 };
+      }
+      if (eop === 0x92) { // NEXTREG n,A
+        const regno = fetch();
+        io.write(0x243b, regno); io.write(0x253b, reg.a);
+        return { registers: reg, tStates: 17 };
+      }
+      if (eop === 0xc7) { // NEXTREG A,n (read)
+        const regno = fetch();
+        io.write(0x243b, regno); reg.a = io.read(0x253b) & 0xff;
+        return { registers: reg, tStates: 12 };
+      }
+      if (eop === 0x93) { // PIXELDN
+        let hl = getHL();
+        if ((hl & 0x0700) !== 0x0700) hl = (hl + 0x0100) & 0xffff;
+        else if ((hl & 0x00e0) !== 0x00e0) hl = ((hl & 0xf8ff) + 0x20) & 0xffff;
+        else hl = ((hl & 0xf81f) + 0x0800) & 0xffff;
+        set16("h", "l", hl);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x94) { // PIXELAD
+        const d = reg.d, e = reg.e;
+        const hl = (0x4000 + ((d & 0xc0) << 5) + ((d & 0x07) << 8) +
+          ((d & 0x38) << 2) + (e >> 3)) & 0xffff;
+        set16("h", "l", hl);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x95) { // SETAE
+        reg.a = 0x80 >> (reg.e & 7);
+        return { registers: reg, tStates: 8 };
+      }
+      if (eop === 0x98) { // JP (C): PC[13:0] = IN(BC) << 6
+        const val = io.read(get16("b", "c")) & 0xff;
+        pc = ((pc & 0xc000) | ((val << 6) & 0x3fff)) & 0xffff;
+        return { registers: reg, tStates: 13 };
+      }
+      if (eop === 0xa4 || eop === 0xac || eop === 0xb4 || eop === 0xbc) { // LDIX/LDDX/LDIRX/LDDRX
+        const isLoadIx = eop === 0xa4 || eop === 0xb4;
+        const isRepeat = eop === 0xb4 || eop === 0xbc;
+        const hlAddr = getHL(), deAddr = get16("d", "e");
+        const val = rd(hlAddr);
+        if (val !== reg.a) wr(deAddr, val);
+        set16("h", "l", (hlAddr + (isLoadIx ? 1 : -1)) & 0xffff);
+        set16("d", "e", (deAddr + 1) & 0xffff);
+        const bc = (get16("b", "c") - 1) & 0xffff;
+        set16("b", "c", bc);
+        ldiClassFlags(val, bc);
+        if (isRepeat && bc !== 0) {
+          reg.memptr = (pc - 1) & 0xffff;
+          pc = (pc - 2) & 0xffff;
+          return { registers: reg, tStates: 21 };
+        }
+        return { registers: reg, tStates: 16 };
+      }
+      if (eop === 0xb7) { // LDPIRX: pattern-fill transparent copy
+        const source = (getHL() & 0xfff8) | (reg.e & 7);
+        const deAddr = get16("d", "e");
+        const val = rd(source);
+        if (val !== reg.a) wr(deAddr, val);
+        set16("d", "e", (deAddr + 1) & 0xffff);
+        const bc = (get16("b", "c") - 1) & 0xffff;
+        set16("b", "c", bc);
+        ldiClassFlags(val, bc);
+        if (bc !== 0) {
+          reg.memptr = (pc - 1) & 0xffff;
+          pc = (pc - 2) & 0xffff;
+          return { registers: reg, tStates: 21 };
+        }
+        return { registers: reg, tStates: 16 };
+      }
+      if (eop === 0xa5) { // LDWS: (DE) := (HL); L++; D++; flags from INC D
+        wr(get16("d", "e"), rd(getHL()));
+        reg.l = (reg.l + 1) & 0xff;
+        const inc = inc8(reg.d, reg.f);
+        reg.d = inc.res;
+        reg.f = inc.f;
+        return { registers: reg, tStates: 14 };
+      }
+    }
     const ppIndex = (eop >> 4) & 0x03;
     const pairGet = { 0: () => get16("b", "c"), 1: () => get16("d", "e"), 2: () => getHL(), 3: () => reg.sp & 0xffff };
     const pairSet = {

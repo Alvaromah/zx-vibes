@@ -84,6 +84,8 @@ export class Machine {
    * @param {boolean} [options.romWriteProtect] ignore writes to 0x0000-0x3FFF, as the 48K ROM does (MACHINE-ROM-READONLY-001); off by default
    */
   constructor({ registers, memory, io, clock = 0, exactContention = false, romWriteProtect = false } = {}) {
+    /** Machine profile tag (ADR-0033): the 48K base machine. */
+    this.profile = "48k";
     this.registers = buildRegisters(registers);
     this.memory = buildMemory(memory);
     this.io = io ?? defaultIo();
@@ -109,6 +111,11 @@ export class Machine {
   /** The first writable address: 0x4000 when the ROM is write-protected, else 0. */
   romTop() {
     return this.romWriteProtect ? ROM_TOP : 0;
+  }
+
+  /** Video-frame length in CPU T-states (48K: 69888). */
+  get frameTStates() {
+    return FRAME_T_STATES;
   }
 
   // Power-on / reset: restore the documented reset state (MACHINE-RESET-001) —

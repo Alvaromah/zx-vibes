@@ -50,8 +50,20 @@ export type AfterStep = (machine: Machine, step: StepObservation) => void;
  */
 export type InterruptObserver = (wasHalted: boolean) => void;
 
+/** Frame length / interrupt-window hooks a profile machine may provide (ADR-0034). */
+interface ProfileTiming {
+  isInterruptActive?(t: number): boolean;
+}
+
 function interruptArmed(machine: Machine): boolean {
   return Boolean(machine.registers.iff1) && machine.eiDelay === 0;
+}
+
+function interruptActiveAt(machine: Machine, clock: number): boolean {
+  const profile = machine as unknown as ProfileTiming;
+  return typeof profile.isInterruptActive === 'function'
+    ? profile.isInterruptActive(clock)
+    : interruptActive(clock);
 }
 
 // Mirror Machine._acceptInterrupt against the public acceptInterrupt(): push the
@@ -67,8 +79,10 @@ function acceptInterruptOn(machine: Machine): void {
   machine.registers = result.registers;
   machine.halted = false;
   machine.eiDelay = 0;
-  machine.clock = (machine.clock + result.tStates) % FRAME_T_STATES;
+  machine.clock = (machine.clock + result.tStates) % (machine.frameTStates ?? FRAME_T_STATES);
   machine.tStatesTotal += result.tStates;
+  const profile = machine as unknown as { advanceVideo?: (tStates: number) => void };
+  if (typeof profile.advanceVideo === "function") profile.advanceVideo(result.tStates);
 }
 
 /**
@@ -86,12 +100,15 @@ export function runFrameObserved(
   // Run to the frame boundary (not a fixed quantum): any overrun carried in from
   // the previous frame's final instruction shortens this frame, mirroring
   // Machine.runFrame, so the frame edge observed between calls never drifts.
-  const budget = FRAME_T_STATES - machine.clock;
+  const budget = (machine.frameTStates ?? FRAME_T_STATES) - machine.clock;
   let elapsed = 0;
   let intTaken = false;
 
   while (elapsed < budget) {
-    if (!intTaken && interruptArmed(machine) && interruptActive(machine.clock)) {
+    const signalActive = interruptActiveAt(machine, machine.clock);
+    if (!signalActive) intTaken = false;
+    const active = interruptArmed(machine) && signalActive;
+    if (!intTaken && active) {
       // Capture the HALT-wait state BEFORE acceptance clears it — the HALT-sync signal.
       const wasHalted = machine.halted;
       const before = machine.tStatesTotal;

@@ -8,9 +8,12 @@
  * @param {number} [state.romTop] writes to addresses below this are ignored, as a
  *   ROM ignores them (0x4000 on a 48K machine; MACHINE-ROM-READONLY-001). The
  *   write's bus cycle still happens and is timed. Default 0: all memory writable.
+ * @param {"z80" | "z80n"} [state.cpu] instruction-set profile. "z80" (default)
+ *   keeps the classic ED-page NONI behaviour; "z80n" enables the ZX Spectrum Next
+ *   extended instructions (ADR-0033).
  * @returns {{ registers: Record<string, number>, tStates: number }}
  */
-export function step({ registers: reg, memory, io, clock, romTop }: {
+export function step({ registers: reg, memory, io, clock, romTop, cpu }: {
     registers: Record<string, number>;
     memory: Uint8Array;
     io: {
@@ -24,6 +27,7 @@ export function step({ registers: reg, memory, io, clock, romTop }: {
         inexact?(): void;
     };
     romTop?: number;
+    cpu?: "z80" | "z80n";
 }): {
     registers: Record<string, number>;
     tStates: number;

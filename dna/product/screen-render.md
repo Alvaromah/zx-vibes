@@ -111,6 +111,17 @@ export function renderIndexFrame(screen, frame) -> index[]  (length 49152, row-m
 export function renderRgbFrame(screen, frame)   -> rgb[]    (length 147456, flat r,g,b)
 ```
 
+<!-- provenance: decision:ADR-0036 -->
+- [id: SCREEN-NEXT-001] For the `zxnext` machine profile the toolkit renders
+  `renderNextFrame(machine, { frame })`: the Next compositor over the 256×192
+  standard active window at global coordinates (32,32)..(287,223), combining
+  ULA/ULANext/LoRes/Timex with the hardware tilemap into U, Layer 2 and sprites
+  with Next palettes, six layer orders, stencil mode, blending modes, Layer 2
+  priority colours, transparency, fallback and border palette. When frames have
+  been executed, each output scanline uses the video state snapshotted at that
+  raster line (copper and line-interrupt splits). 48K screen rendering
+  (`SCREEN-FRAMEBUFFER-001` / `SCREEN-PALETTE-001`) is unchanged.
+
 ## Acceptance criteria
 
 A gallery screen renderer satisfies this policy iff, through the screen conformance

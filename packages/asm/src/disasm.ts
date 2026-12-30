@@ -12,6 +12,11 @@ export interface DisasmLine {
   text: string;
 }
 
+export interface DisasmOptions {
+  /** Instruction-set profile: 'z80' (default) or 'z80n' (ZX Next Z80N, ADR-0033). */
+  target?: 'z80' | 'z80n';
+}
+
 type ReadFn = (addr: number) => number;
 
 const R = ['B', 'C', 'D', 'E', 'H', 'L', '(HL)', 'A'];
@@ -44,7 +49,7 @@ function disp(d: number): string {
 }
 
 /** Disassembles one instruction starting at addr. */
-export function disassembleOne(read: ReadFn, addr: number): DisasmLine {
+export function disassembleOne(read: ReadFn, addr: number, options: DisasmOptions = {}): DisasmLine {
   const bytes: number[] = [];
   let a = addr;
   const next = (): number => {
@@ -78,7 +83,7 @@ export function disassembleOne(read: ReadFn, addr: number): DisasmLine {
   if (op === 0xcb) {
     text = ix ? decodeIndexedCB(ix, next) : decodeCB(next());
   } else if (op === 0xed) {
-    text = decodeED(next(), next16);
+    text = decodeED(next(), next, next16, options.target === 'z80n');
   } else {
     text = decodeMain(op, ix, next, next16, () => a);
   }
@@ -87,11 +92,11 @@ export function disassembleOne(read: ReadFn, addr: number): DisasmLine {
 }
 
 /** Disassembles `count` consecutive instructions. */
-export function disassemble(read: ReadFn, addr: number, count: number): DisasmLine[] {
+export function disassemble(read: ReadFn, addr: number, count: number, options: DisasmOptions = {}): DisasmLine[] {
   const lines: DisasmLine[] = [];
   let a = addr;
   for (let i = 0; i < count; i++) {
-    const line = disassembleOne(read, a);
+    const line = disassembleOne(read, a, options);
     lines.push(line);
     a = (a + line.bytes.length) & 0xffff;
   }
@@ -239,12 +244,90 @@ function decodeIndexedCB(ix: 'IX' | 'IY', next: () => number): string {
 
 /* ───────────────────── ED page ───────────────────── */
 
-function decodeED(op: number, next16: () => number): string {
+function decodeED(
+  op: number,
+  next: () => number,
+  next16: () => number,
+  z80n = false,
+): string {
   const x = op >> 6;
   const y = (op >> 3) & 7;
   const z = op & 7;
   const p = y >> 1;
   const q = y & 1;
+
+  if (z80n) {
+    switch (op) {
+      case 0x23:
+        return 'SWAPNIB';
+      case 0x24:
+        return 'MIRROR A';
+      case 0x27:
+        return `TEST ${h8(next())}`;
+      case 0x28:
+        return 'BSLA DE,B';
+      case 0x29:
+        return 'BSRA DE,B';
+      case 0x2a:
+        return 'BSRL DE,B';
+      case 0x2b:
+        return 'BSRF DE,B';
+      case 0x2c:
+        return 'BRLC DE,B';
+      case 0x30:
+        return 'MUL D,E';
+      case 0x31:
+        return 'ADD HL,A';
+      case 0x32:
+        return 'ADD DE,A';
+      case 0x33:
+        return 'ADD BC,A';
+      case 0x34:
+        return `ADD HL,${h16(next16())}`;
+      case 0x35:
+        return `ADD DE,${h16(next16())}`;
+      case 0x36:
+        return `ADD BC,${h16(next16())}`;
+      case 0x8a: {
+        const hi = next();
+        const lo = next();
+        return `PUSH ${h16((hi << 8) | lo)}`;
+      }
+      case 0x90:
+        return 'OUTINB';
+      case 0x91: {
+        const regno = next();
+        const value = next();
+        return `NEXTREG ${h8(regno)},${h8(value)}`;
+      }
+      case 0x92:
+        return `NEXTREG ${h8(next())},A`;
+      case 0x93:
+        return 'PIXELDN';
+      case 0x94:
+        return 'PIXELAD';
+      case 0x95:
+        return 'SETAE';
+      case 0x98:
+        return 'JP (C)';
+      case 0xa4:
+        return 'LDIX';
+      case 0xa5:
+        return 'LDWS';
+      case 0xac:
+        return 'LDDX';
+      case 0xb4:
+        return 'LDIRX';
+      case 0xb7:
+        return 'LDPIRX';
+      case 0xbc:
+        return 'LDDRX';
+      case 0xc7:
+        return `NEXTREG A,${h8(next())}`;
+      default:
+        break;
+    }
+  }
 
   if (x === 1) {
     switch (z) {

@@ -37,13 +37,15 @@ program
   .option('-I, --inc <path>', 'include search path', collect, [])
   .option('-D, --define <define>', 'define a symbol, optionally NAME=value', collect, [])
   .option('--sandbox', 'restrict INCLUDE/INCBIN reads to the project (cwd + include paths)', false)
+  .option('--target <target>', 'instruction set: z80 or z80n', 'z80')
   .option('--json', 'machine-readable JSON output', false)
-  .action(async (file: string, opts: { outDir: string; inc: string[]; define: string[]; sandbox: boolean; json: boolean }) => {
+  .action(async (file: string, opts: { outDir: string; inc: string[]; define: string[]; sandbox: boolean; target: string; json: boolean }) => {
     const started = performance.now();
     const result = assembleFile(file, {
       includePaths: opts.inc,
       defines: parseDefines(opts.define),
       sandbox: opts.sandbox,
+      target: parseTarget(opts.target),
     });
     const outputs = result.ok
       ? writeAssemblyOutputs(result, {
@@ -79,11 +81,12 @@ program
   .argument('<bin>', 'raw binary file')
   .option('--org <addr>', 'origin address', '0x8000')
   .option('--count <n>', `instruction count (at most; default ${DEFAULT_DISASM_COUNT})`)
-  .action((bin: string, opts: { org: string; count?: string }) => {
+  .option('--target <target>', 'instruction set: z80 or z80n', 'z80')
+  .action((bin: string, opts: { org: string; count?: string; target: string }) => {
     const bytes = new Uint8Array(readFileSync(bin));
     const org = parseAddress(opts.org, 'origin');
     const count = opts.count ? parseCount(opts.count, 'instruction count') : DEFAULT_DISASM_COUNT;
-    for (const line of disassembleFile(bytes, org, count)) {
+    for (const line of disassembleFile(bytes, org, count, parseTarget(opts.target))) {
       console.log(
         `${hex16(line.addr)}  ${line.bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ').padEnd(12)} ${line.text}`
       );
@@ -143,6 +146,11 @@ function parseAddress(text: string, name: string): number {
   return n;
 }
 
+function parseTarget(text: string): 'z80' | 'z80n' {
+  if (text === 'z80' || text === 'z80n') return text;
+  throw new Error(`Invalid target: '${text}' (expected z80 or z80n)`);
+}
+
 function parseCount(text: string, name: string): number {
   if (!/^\d+$/.test(text)) throw new Error(`Invalid ${name}: '${text}' must be a positive integer`);
   const n = Number(text);
@@ -164,12 +172,12 @@ function mappedByte(bytes: Uint8Array, org: number, addr: number): number {
  * operands that were never there (a final `CD` became `CALL 0x0000`). An instruction the
  * file ends inside of is listed as the data bytes that are present (`DB 0xCD`).
  */
-function disassembleFile(bytes: Uint8Array, org: number, limit: number): DisasmLine[] {
+function disassembleFile(bytes: Uint8Array, org: number, limit: number, target: 'z80' | 'z80n'): DisasmLine[] {
   const lines: DisasmLine[] = [];
   let offset = 0;
   while (lines.length < limit && offset < bytes.length) {
     const addr = (org + offset) & 0xffff;
-    let line = disassembleOne((a) => mappedByte(bytes, org, a), addr);
+    let line = disassembleOne((a) => mappedByte(bytes, org, a), addr, { target });
     if (offset + line.bytes.length > bytes.length) {
       const rest = Array.from(bytes.subarray(offset));
       const data = rest.map((b) => `0x${b.toString(16).toUpperCase().padStart(2, '0')}`);

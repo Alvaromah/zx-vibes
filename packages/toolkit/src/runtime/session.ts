@@ -13,8 +13,17 @@
 // silently mis-booting (errors.md ERR-PROD-NOSILENT-001).
 
 import { readFileSync } from 'node:fs';
-import { createMachine, RESET_REGISTERS, type Machine } from '@zx-vibes/machine';
+import {
+  applyNexLoaderDefaults,
+  createMachine,
+  createNextMachine,
+  NEXT_RESET_REGISTERS,
+  RESET_REGISTERS,
+  type NextMachine,
+  type Machine,
+} from '@zx-vibes/machine';
 import { userError } from '../output/envelope.js';
+import type { MachineProfile } from '../config/config.js';
 import { romBootMemory } from './rom.js';
 
 /** Bottom of RAM — a raw binary must load at or above this (it cannot overwrite ROM). */
@@ -32,6 +41,7 @@ export type MachineSource =
   | { kind: 'sna'; file: string }
   | { kind: 'tap'; file: string }
   | { kind: 'bin'; file: string; org?: number }
+  | { kind: 'nex'; file: string }
   | { kind: 'resume'; file: string };
 
 export const FRESH_SOURCE: MachineSource = { kind: 'fresh' };
@@ -39,6 +49,8 @@ export const FRESH_SOURCE: MachineSource = { kind: 'fresh' };
 export interface SessionOptions {
   /** The machine source (default: a fresh clean-ROM boot). */
   source?: MachineSource;
+  /** Machine profile for a fresh/bin source (default 48k). */
+  machine?: MachineProfile | undefined;
   /** Opt-in persistent session file (`--state`); enables save-after-mutate. */
   state?: string | undefined;
   /** Suppress persistence even when a state file is set (`--no-save`/`--read-only`). */
@@ -85,7 +97,16 @@ export class Session {
  * ROM image for a deterministic, cheap boot (RT-PROD-RULE-ROMCACHE-001) while
  * giving each boot an independent address space (RT-PROD-SESSION-001).
  */
-export function bootFreshMachine(): Machine {
+export function bootFreshMachine(profile: MachineProfile = '48k'): Machine {
+  if (profile === 'zxnext') {
+    // Direct-boot Next machine (ADR-0034/ADR-0035): no NextZXOS ROM, PC 0x8000 /
+    // SP 0xFF00 / IM 1, plus the nexload video defaults the Next software expects.
+    const next = createNextMachine({
+      registers: { ...NEXT_RESET_REGISTERS },
+    }) as unknown as NextMachine;
+    applyNexLoaderDefaults(next);
+    return next as unknown as Machine;
+  }
   // The ROM is read-only, as on a real 48K (MACHINE-ROM-READONLY-001): a program that
   // writes below 0x4000 changes nothing. Programs are loaded by copying into memory.
   return createMachine({ memory: romBootMemory(), registers: { ...RESET_REGISTERS }, romWriteProtect: true });
@@ -116,7 +137,11 @@ export function programLoadOrigin(
  * RAM or an overrun past `0xFFFF` is a USER_ERROR, never a silent mis-load
  * (errors.md ERR-PROD-EMU-001 / ERR-PROD-NOSILENT-001).
  */
-export function loadBinMachine(file: string, org: number = DEFAULT_BIN_ORG): Machine {
+export function loadBinMachine(
+  file: string,
+  org: number = DEFAULT_BIN_ORG,
+  profile: MachineProfile = '48k',
+): Machine {
   let bytes: Uint8Array;
   try {
     bytes = readFileSync(file);
@@ -124,7 +149,7 @@ export function loadBinMachine(file: string, org: number = DEFAULT_BIN_ORG): Mac
     const reason = error instanceof Error ? error.message : String(error);
     throw userError(`Cannot read binary "${file}": ${reason}`);
   }
-  return loadBytesMachine(bytes, org);
+  return loadBytesMachine(bytes, org, profile);
 }
 
 /**
@@ -134,7 +159,11 @@ export function loadBinMachine(file: string, org: number = DEFAULT_BIN_ORG): Mac
  * RAM-range validation with {@link loadBinMachine}: an origin below RAM or an overrun
  * past 0xFFFF is a USER_ERROR, never a silent mis-load (ERR-PROD-EMU-001 / -NOSILENT-001).
  */
-export function loadBytesMachine(bytes: Uint8Array, org: number = DEFAULT_BIN_ORG): Machine {
+export function loadBytesMachine(
+  bytes: Uint8Array,
+  org: number = DEFAULT_BIN_ORG,
+  profile: MachineProfile = '48k',
+): Machine {
   if (org < RAM_BASE) {
     throw userError(
       `Load origin 0x${org.toString(16).toUpperCase()} is below RAM (0x4000); a binary cannot overwrite ROM`,
@@ -147,7 +176,7 @@ export function loadBytesMachine(bytes: Uint8Array, org: number = DEFAULT_BIN_OR
         .toUpperCase()} overruns 0xFFFF`,
     );
   }
-  const machine = bootFreshMachine();
+  const machine = bootFreshMachine(profile);
   machine.memory.set(bytes, org);
   machine.registers.pc = org;
   return machine;
@@ -164,18 +193,20 @@ export function createSession(options: SessionOptions = {}): Session {
   return new Session(machine, source, options);
 }
 
-function bootMachine(source: MachineSource, _options: SessionOptions): Machine {
+function bootMachine(source: MachineSource, options: SessionOptions): Machine {
+  const profile = options.machine ?? '48k';
   switch (source.kind) {
     case 'fresh':
-      return bootFreshMachine();
+      return bootFreshMachine(profile);
     case 'bin':
-      return loadBinMachine(source.file, source.org ?? DEFAULT_BIN_ORG);
+      return loadBinMachine(source.file, source.org ?? DEFAULT_BIN_ORG, profile);
     case 'z80':
     case 'sna':
     case 'tap':
+    case 'nex':
     case 'resume':
       throw userError(
-        `Machine source "${source.kind}" is not implemented yet (planned for a later slice)`,
+        `Machine source "${source.kind}" is not supported by createSession (use resolveObserveMachine/loadMachineFromSource)`,
       );
     default: {
       // Exhaustiveness guard: a new source kind must be handled explicitly.

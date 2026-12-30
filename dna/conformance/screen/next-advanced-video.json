@@ -1,0 +1,2008 @@
+{
+  "id": "NEXT-ADVANCED-VIDEO-001",
+  "tier": "fidelity",
+  "provenance": "next-spec",
+  "input": {
+    "kind": "next-advanced-video-query",
+    "note": "ZX Spectrum Next M4 advanced video (dna/domain/next-advanced-video.md, ADR-0036): sprites (NextReg/port upload, 4/8-bit patterns, rotate-then-mirror, scaling, palette offset, transparency, relative composite/unified, clip/over-border, priority, collision), tilemap (40/80 columns, attrs/no attrs, text, 512 tiles, transforms, scroll, clip, palette, bank7 wrap), compositor U/T mix + six layer orders + stencil + blending + priority colour, LoRes/Radastan, Timex screen1/hi-colour/hi-res/shadow, Layer 2 port 0x123B paging, copper upload/modes/raster snapshots, line/frame interrupt windows. Authority: SpecNext Wiki Sprites/Tilemap/Copper/Palettes/Video Modes/Layer 2/NextRegs 0x09,0x15,0x19,0x1E-0x23,0x2F-0x33,0x34-0x39,0x4C,0x60-0x64,0x68-0x6F,0x75-0x79; nexload defaults.",
+    "bases": {
+      "compositor": {
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }],
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "80" },
+            { "bank": 5, "offset": "1800", "bytesHex": "00" },
+            { "bank": 5, "offset": "2000", "bytesHex": "0000" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1000" },
+            { "bank": 9, "offset": "0000", "bytesHex": "0506" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "12", "value": "09" },
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "00" },
+          { "op": "writeNextReg", "reg": "44", "value": "A0" },
+          { "op": "writeNextReg", "reg": "44", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "10" },
+          { "op": "writeNextReg", "reg": "44", "value": "A0" },
+          { "op": "writeNextReg", "reg": "44", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "43", "value": "10" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "44", "value": "20" },
+          { "op": "writeNextReg", "reg": "44", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "80" },
+          { "op": "writeNextReg", "reg": "43", "value": "20" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" }
+        ]
+      }
+    },
+    "cases": [
+      {
+        "name": "sprite-nextreg-attrs-and-inc",
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "05" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "30" },
+          { "op": "writeNextReg", "reg": "37", "value": "15" },
+          { "op": "writeNextReg", "reg": "38", "value": "85" },
+          { "op": "writeNextReg", "reg": "39", "value": "0A" },
+          { "op": "writeNextReg", "reg": "34", "value": "07" },
+          { "op": "writeNextReg", "reg": "75", "value": "11" },
+          { "op": "writeNextReg", "reg": "76", "value": "22" },
+          { "op": "writeNextReg", "reg": "77", "value": "33" },
+          { "op": "writeNextReg", "reg": "78", "value": "44" },
+          { "op": "writeNextReg", "reg": "79", "value": "55" }
+        ]
+      },
+      {
+        "name": "sprite-port-upload-lockstep",
+        "operations": [
+          { "op": "writeNextReg", "reg": "09", "value": "10" },
+          { "op": "writePort", "port": "303B", "value": "81" },
+          { "op": "writePort", "port": "0057", "value": "20" },
+          { "op": "writePort", "port": "0057", "value": "30" },
+          { "op": "writePort", "port": "0057", "value": "00" },
+          { "op": "writePort", "port": "0057", "value": "80" },
+          { "op": "writePort", "port": "0057", "value": "20" },
+          { "op": "writePort", "port": "0057", "value": "30" },
+          { "op": "writePort", "port": "0057", "value": "00" },
+          { "op": "writePort", "port": "0057", "value": "C5" },
+          { "op": "writePort", "port": "0057", "value": "00" }
+        ]
+      },
+      {
+        "name": "sprite-8bit-base",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "0102" },
+            { "offset": "000F", "bytesHex": "04" },
+            { "offset": "0010", "bytesHex": "03" },
+            { "offset": "00F0", "bytesHex": "05" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-8bit-xmirror",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "0102" },
+            { "offset": "000F", "bytesHex": "04" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "08" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-8bit-ymirror",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "01" },
+            { "offset": "00F0", "bytesHex": "05" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "04" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-8bit-rotate",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "0102" },
+            { "offset": "000F", "bytesHex": "04" },
+            { "offset": "0010", "bytesHex": "03" },
+            { "offset": "00F0", "bytesHex": "05" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "02" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-8bit-rotate-xmirror",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "0102" },
+            { "offset": "0010", "bytesHex": "03" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "0A" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-scale-2x",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "0102" },
+            { "offset": "0010", "bytesHex": "03" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "08" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-palette-offset",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "0102" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "30" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-transparency-4b",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "0102" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "4B", "value": "01" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-4bit-palette-offset",
+        "setup": {
+          "fillSpritePatterns": "33",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "12" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "10" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-4bit-n6",
+        "setup": {
+          "fillSpritePatterns": "33",
+          "spritePatterns": [{ "offset": "0080", "bytesHex": "45" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "C0" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-priority-normal",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "01" },
+            { "offset": "0100", "bytesHex": "02" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "81" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-priority-flip",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "01" },
+            { "offset": "0100", "bytesHex": "02" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "81" },
+          { "op": "writeNextReg", "reg": "15", "value": "41" }
+        ]
+      },
+      {
+        "name": "sprite-disabled",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "00" }
+        ]
+      },
+      {
+        "name": "sprite-relative-composite",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "10" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "40" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-relative-pr-po",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [
+            { "offset": "0000", "bytesHex": "01" },
+            { "offset": "0100", "bytesHex": "01" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "30" },
+          { "op": "writeNextReg", "reg": "38", "value": "81" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "10" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "21" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "41" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-relative-anchor-hidden",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "00" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "10" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "40" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-relative-unified-rotate",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "02" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "20" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "10" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "40" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-relative-unified-scale",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "2A" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "10" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "C0" },
+          { "op": "writeNextReg", "reg": "39", "value": "40" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-no-over-border",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "00" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "sprite-over-border",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "00" },
+          { "op": "writeNextReg", "reg": "36", "value": "00" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "03" }
+        ]
+      },
+      {
+        "name": "sprite-over-border-clip",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "0102" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "09" },
+          { "op": "writeNextReg", "reg": "36", "value": "07" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "0A" },
+          { "op": "writeNextReg", "reg": "36", "value": "07" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "1C", "value": "02" },
+          { "op": "writeNextReg", "reg": "19", "value": "05" },
+          { "op": "writeNextReg", "reg": "19", "value": "9B" },
+          { "op": "writeNextReg", "reg": "19", "value": "07" },
+          { "op": "writeNextReg", "reg": "19", "value": "F8" },
+          { "op": "writeNextReg", "reg": "15", "value": "23" }
+        ]
+      },
+      {
+        "name": "sprite-collision",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" },
+          { "op": "renderFrame" }
+        ]
+      },
+      {
+        "name": "sprite-no-collision",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "34", "value": "01" },
+          { "op": "writeNextReg", "reg": "35", "value": "30" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" },
+          { "op": "renderFrame" }
+        ]
+      },
+      {
+        "name": "sprite-palette-second",
+        "setup": {
+          "fillSpritePatterns": "E3",
+          "spritePatterns": [{ "offset": "0000", "bytesHex": "01" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "34", "value": "00" },
+          { "op": "writeNextReg", "reg": "35", "value": "20" },
+          { "op": "writeNextReg", "reg": "36", "value": "20" },
+          { "op": "writeNextReg", "reg": "37", "value": "00" },
+          { "op": "writeNextReg", "reg": "38", "value": "80" },
+          { "op": "writeNextReg", "reg": "43", "value": "68" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "15", "value": "01" }
+        ]
+      },
+      {
+        "name": "tilemap-40-attrs",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0000" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-priority-attr",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0001" },
+            { "bank": 5, "offset": "3000", "bytesHex": "10" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "80" }
+        ]
+      },
+      {
+        "name": "tilemap-force-top",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0001" },
+            { "bank": 5, "offset": "3000", "bytesHex": "10" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-none",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0000" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0002" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-mirror-x",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0008" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-mirror-y",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0004" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate-xmirror",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "000A" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate-ymirror",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0006" },
+            { "bank": 5, "offset": "3000", "bytesHex": "1200" },
+            { "bank": 5, "offset": "3003", "bytesHex": "06" },
+            { "bank": 5, "offset": "301C", "bytesHex": "50" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "05" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "06" },
+          { "op": "writeNextReg", "reg": "41", "value": "40" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-scroll",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "0A00", "value": "00" },
+            { "bank": 5, "offset": "3000", "length": "20", "value": "22" },
+            { "bank": 5, "offset": "3020", "length": "20", "value": "11" }
+          ],
+          "bankWrites": [
+            { "bank": 5, "offset": "20A2", "bytesHex": "0100" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" },
+          { "op": "writeNextReg", "reg": "30", "value": "08" },
+          { "op": "writeNextReg", "reg": "31", "value": "10" }
+        ]
+      },
+      {
+        "name": "tilemap-scroll-wrap",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "0A00", "value": "00" },
+            { "bank": 5, "offset": "3000", "length": "20", "value": "22" },
+            { "bank": 5, "offset": "3020", "length": "20", "value": "11" }
+          ],
+          "bankWrites": [
+            { "bank": 5, "offset": "204E", "bytesHex": "0100" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" },
+          { "op": "writeNextReg", "reg": "30", "value": "3F" },
+          { "op": "writeNextReg", "reg": "2F", "value": "01" }
+        ]
+      },
+      {
+        "name": "tilemap-clip",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "0A00", "value": "00" },
+            { "bank": 5, "offset": "3000", "length": "20", "value": "22" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" },
+          { "op": "writeNextReg", "reg": "1C", "value": "08" },
+          { "op": "writeNextReg", "reg": "1B", "value": "0A" },
+          { "op": "writeNextReg", "reg": "1B", "value": "14" },
+          { "op": "writeNextReg", "reg": "1B", "value": "05" },
+          { "op": "writeNextReg", "reg": "1B", "value": "0A" }
+        ]
+      },
+      {
+        "name": "tilemap-text-mode",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0102" },
+            { "bank": 5, "offset": "3008", "bytesHex": "80" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "03" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "88" }
+        ]
+      },
+      {
+        "name": "tilemap-text-transparency",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0102" },
+            { "bank": 5, "offset": "3008", "bytesHex": "80" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "03" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "14", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "88" }
+        ]
+      },
+      {
+        "name": "tilemap-80-columns",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "1400", "value": "00" },
+            { "bank": 5, "offset": "3800", "length": "20", "value": "22" },
+            { "bank": 5, "offset": "3820", "length": "20", "value": "11" }
+          ],
+          "bankWrites": [
+            { "bank": 5, "offset": "2002", "bytesHex": "0100" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "38" },
+          { "op": "writeNextReg", "reg": "6B", "value": "C1" }
+        ]
+      },
+      {
+        "name": "tilemap-80-clip",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "1400", "value": "00" },
+            { "bank": 5, "offset": "3800", "length": "20", "value": "22" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "38" },
+          { "op": "writeNextReg", "reg": "6B", "value": "C1" },
+          { "op": "writeNextReg", "reg": "1C", "value": "08" },
+          { "op": "writeNextReg", "reg": "1B", "value": "01" },
+          { "op": "writeNextReg", "reg": "1B", "value": "02" },
+          { "op": "writeNextReg", "reg": "1B", "value": "00" },
+          { "op": "writeNextReg", "reg": "1B", "value": "FF" }
+        ]
+      },
+      {
+        "name": "tilemap-80-scroll",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "1400", "value": "00" },
+            { "bank": 5, "offset": "3800", "length": "20", "value": "22" },
+            { "bank": 5, "offset": "3820", "length": "20", "value": "11" }
+          ],
+          "bankWrites": [
+            { "bank": 5, "offset": "2040", "bytesHex": "0100" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "38" },
+          { "op": "writeNextReg", "reg": "6B", "value": "C1" },
+          { "op": "writeNextReg", "reg": "2F", "value": "01" },
+          { "op": "writeNextReg", "reg": "30", "value": "00" }
+        ]
+      },
+      {
+        "name": "tilemap-no-attrs",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "0500", "value": "00" },
+            { "bank": 5, "offset": "3000", "length": "20", "value": "11" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "21" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6C", "value": "20" },
+          { "op": "writeNextReg", "reg": "6B", "value": "A0" }
+        ]
+      },
+      {
+        "name": "tilemap-no-attrs-ula-priority",
+        "setup": {
+          "fillBank": [
+            { "bank": 5, "offset": "2000", "length": "0500", "value": "00" },
+            { "bank": 5, "offset": "3000", "length": "20", "value": "11" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "21" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6C", "value": "21" },
+          { "op": "writeNextReg", "reg": "6B", "value": "A0" }
+        ]
+      },
+      {
+        "name": "tilemap-512-tiles",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "3F00", "bytesHex": "0101" },
+            { "bank": 5, "offset": "2020", "bytesHex": "10" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "3F" },
+          { "op": "writeNextReg", "reg": "6F", "value": "00" },
+          { "op": "writeNextReg", "reg": "6B", "value": "82" }
+        ]
+      },
+      {
+        "name": "tilemap-512-force-top",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "3F00", "bytesHex": "0101" },
+            { "bank": 5, "offset": "2020", "bytesHex": "10" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "3F" },
+          { "op": "writeNextReg", "reg": "6F", "value": "00" },
+          { "op": "writeNextReg", "reg": "6B", "value": "83" }
+        ]
+      },
+      {
+        "name": "tilemap-bank7-wrap",
+        "setup": {
+          "bankWrites": [
+            { "bank": 7, "offset": "0000", "bytesHex": "1000" },
+            { "bank": 7, "offset": "0100", "bytesHex": "20" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "30" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "80" },
+          { "op": "writeNextReg", "reg": "6F", "value": "9F" },
+          { "op": "writeNextReg", "reg": "6B", "value": "81" }
+        ]
+      },
+      {
+        "name": "tilemap-secondary-palette",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "2000", "bytesHex": "0000" },
+            { "bank": 5, "offset": "3000", "bytesHex": "10" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "4C", "value": "00" },
+          { "op": "writeNextReg", "reg": "43", "value": "70" },
+          { "op": "writeNextReg", "reg": "40", "value": "01" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6E", "value": "20" },
+          { "op": "writeNextReg", "reg": "6F", "value": "30" },
+          { "op": "writeNextReg", "reg": "6B", "value": "91" }
+        ]
+      },
+      {
+        "name": "lores-256-scroll-clip",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "2530" },
+            { "bank": 5, "offset": "2000", "bytesHex": "11" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "11" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "40", "value": "25" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "30" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "15", "value": "80" },
+          { "op": "writeNextReg", "reg": "1C", "value": "04" },
+          { "op": "writeNextReg", "reg": "1A", "value": "02" },
+          { "op": "writeNextReg", "reg": "1A", "value": "03" },
+          { "op": "writeNextReg", "reg": "1A", "value": "00" },
+          { "op": "writeNextReg", "reg": "1A", "value": "00" }
+        ]
+      },
+      {
+        "name": "lores-256-offset",
+        "setup": {
+          "bankWrites": [{ "bank": 5, "offset": "0000", "bytesHex": "25" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "35" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "6A", "value": "01" },
+          { "op": "writeNextReg", "reg": "15", "value": "80" }
+        ]
+      },
+      {
+        "name": "lores-256-transparency",
+        "setup": {
+          "bankWrites": [{ "bank": 5, "offset": "0000", "bytesHex": "25" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "25" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "14", "value": "E0" },
+          { "op": "writeNextReg", "reg": "4A", "value": "0C" },
+          { "op": "writeNextReg", "reg": "15", "value": "80" }
+        ]
+      },
+      {
+        "name": "lores-radastan-screen-switch",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "21" },
+            { "bank": 5, "offset": "2000", "bytesHex": "45" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "31" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "40", "value": "32" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "40", "value": "34" },
+          { "op": "writeNextReg", "reg": "41", "value": "C0" },
+          { "op": "writeNextReg", "reg": "40", "value": "35" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "6A", "value": "33" },
+          { "op": "writeNextReg", "reg": "15", "value": "80" }
+        ]
+      },
+      {
+        "name": "timex-screen1",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "00" },
+            { "bank": 5, "offset": "2000", "bytesHex": "80" },
+            { "bank": 5, "offset": "1800", "bytesHex": "00" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "00" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "10" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "69", "value": "01" }
+        ]
+      },
+      {
+        "name": "timex-hicolour",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "80" },
+            { "bank": 5, "offset": "2000", "bytesHex": "45" },
+            { "bank": 5, "offset": "0100", "bytesHex": "80" },
+            { "bank": 5, "offset": "2100", "bytesHex": "02" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "02" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "40", "value": "0D" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "18" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "69", "value": "02" }
+        ]
+      },
+      {
+        "name": "timex-hires",
+        "setup": {
+          "bankWrites": [
+            { "bank": 5, "offset": "0000", "bytesHex": "80" },
+            { "bank": 5, "offset": "2000", "bytesHex": "40" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "0C" },
+          { "op": "writeNextReg", "reg": "41", "value": "E0" },
+          { "op": "writeNextReg", "reg": "40", "value": "1B" },
+          { "op": "writeNextReg", "reg": "41", "value": "A0" },
+          { "op": "writeNextReg", "reg": "69", "value": "26" },
+          { "op": "writePort", "port": "FE", "value": "01" }
+        ]
+      },
+      {
+        "name": "timex-shadow-priority",
+        "setup": {
+          "bankWrites": [
+            { "bank": 7, "offset": "0000", "bytesHex": "00" },
+            { "bank": 7, "offset": "1800", "bytesHex": "00" },
+            { "bank": 5, "offset": "0000", "bytesHex": "80" }
+          ]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "10" },
+          { "op": "writeNextReg", "reg": "41", "value": "60" },
+          { "op": "writeNextReg", "reg": "69", "value": "46" }
+        ]
+      },
+      {
+        "name": "timex-interrupt-disable",
+        "operations": [
+          { "op": "writePort", "port": "00FF", "value": "40" },
+          { "op": "writeNextReg", "reg": "22", "value": "00" }
+        ]
+      },
+      {
+        "name": "layer2-paging-write-read",
+        "operations": [
+          { "op": "writeNextReg", "reg": "12", "value": "09" },
+          { "op": "writePort", "port": "123B", "value": "03" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "A1B2C3" },
+          { "op": "writePort", "port": "123B", "value": "07" }
+        ]
+      },
+      {
+        "name": "layer2-paging-thirds",
+        "operations": [
+          { "op": "writeNextReg", "reg": "12", "value": "09" },
+          { "op": "writePort", "port": "123B", "value": "41" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "D4" },
+          { "op": "writePort", "port": "123B", "value": "81" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "E5" },
+          { "op": "writePort", "port": "123B", "value": "C1" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "11" },
+          { "op": "writeMem", "address": "4000", "bytesHex": "22" },
+          { "op": "writeMem", "address": "8000", "bytesHex": "33" }
+        ]
+      },
+      {
+        "name": "layer2-paging-shadow-relative",
+        "operations": [
+          { "op": "writeNextReg", "reg": "12", "value": "09" },
+          { "op": "writeNextReg", "reg": "13", "value": "0C" },
+          { "op": "writePort", "port": "123B", "value": "0B" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "E5" },
+          { "op": "writePort", "port": "123B", "value": "01" },
+          { "op": "writePort", "port": "123B", "value": "11" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "77" },
+          { "op": "writePort", "port": "123B", "value": "12" },
+          { "op": "writeMem", "address": "0000", "bytesHex": "88" }
+        ]
+      },
+      {
+        "name": "layer2-port-visibility",
+        "operations": [
+          { "op": "writeNextReg", "reg": "12", "value": "09" },
+          { "op": "writePort", "port": "123B", "value": "02" }
+        ]
+      },
+      {
+        "name": "copper-upload-readback",
+        "operations": [
+          { "op": "writeNextReg", "reg": "62", "value": "07" },
+          { "op": "writeNextReg", "reg": "61", "value": "FE" },
+          { "op": "writeNextReg", "reg": "63", "value": "4A" },
+          { "op": "writeNextReg", "reg": "63", "value": "0C" },
+          { "op": "writeNextReg", "reg": "62", "value": "01" },
+          { "op": "writeNextReg", "reg": "61", "value": "10" },
+          { "op": "writeNextReg", "reg": "60", "value": "AA" },
+          { "op": "writeNextReg", "reg": "60", "value": "BB" }
+        ]
+      },
+      {
+        "name": "copper-mode1-move-halt",
+        "operations": [
+          { "op": "writeNextReg", "reg": "60", "value": "4A" },
+          { "op": "writeNextReg", "reg": "60", "value": "0C" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "62", "value": "40" }
+        ]
+      },
+      {
+        "name": "copper-mode-same-index-change",
+        "operations": [
+          { "op": "writeNextReg", "reg": "60", "value": "4A" },
+          { "op": "writeNextReg", "reg": "60", "value": "0C" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "62", "value": "40" },
+          { "op": "writeNextReg", "reg": "62", "value": "40" },
+          { "op": "writeNextReg", "reg": "62", "value": "00" },
+          { "op": "writeNextReg", "reg": "62", "value": "80" }
+        ]
+      },
+      {
+        "name": "copper-wait-raster-fallback",
+        "setup": {
+          "bankWrites": [{ "bank": 2, "offset": "0000", "bytesHex": "18FE" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "68", "value": "80" },
+          { "op": "writeNextReg", "reg": "60", "value": "80" },
+          { "op": "writeNextReg", "reg": "60", "value": "64" },
+          { "op": "writeNextReg", "reg": "60", "value": "4A" },
+          { "op": "writeNextReg", "reg": "60", "value": "0C" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "62", "value": "C0" },
+          { "op": "runFrames", "count": 1 }
+        ]
+      },
+      {
+        "name": "copper-wait-horizontal",
+        "setup": {
+          "bankWrites": [{ "bank": 2, "offset": "0000", "bytesHex": "18FE" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "68", "value": "80" },
+          { "op": "writeNextReg", "reg": "60", "value": "94" },
+          { "op": "writeNextReg", "reg": "60", "value": "00" },
+          { "op": "writeNextReg", "reg": "60", "value": "4A" },
+          { "op": "writeNextReg", "reg": "60", "value": "0C" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "62", "value": "C0" },
+          { "op": "runFrames", "count": 1 }
+        ]
+      },
+      {
+        "name": "copper-palette-raster-split",
+        "setup": {
+          "bankWrites": [{ "bank": 2, "offset": "0000", "bytesHex": "18FE" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "43", "value": "00" },
+          { "op": "writeNextReg", "reg": "40", "value": "10" },
+          { "op": "writeNextReg", "reg": "44", "value": "A0" },
+          { "op": "writeNextReg", "reg": "44", "value": "00" },
+          { "op": "writeNextReg", "reg": "60", "value": "80" },
+          { "op": "writeNextReg", "reg": "60", "value": "32" },
+          { "op": "writeNextReg", "reg": "60", "value": "40" },
+          { "op": "writeNextReg", "reg": "60", "value": "10" },
+          { "op": "writeNextReg", "reg": "60", "value": "44" },
+          { "op": "writeNextReg", "reg": "60", "value": "60" },
+          { "op": "writeNextReg", "reg": "60", "value": "44" },
+          { "op": "writeNextReg", "reg": "60", "value": "00" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "60", "value": "FF" },
+          { "op": "writeNextReg", "reg": "62", "value": "C0" },
+          { "op": "runFrames", "count": 1 }
+        ]
+      },
+      {
+        "name": "raster-active-line-offset",
+        "operations": [
+          { "op": "writeNextReg", "reg": "64", "value": "20" },
+          { "op": "advanceVideo", "tStates": "3800" }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-window",
+        "operations": [
+          { "op": "writeNextReg", "reg": "22", "value": "06" },
+          { "op": "writeNextReg", "reg": "23", "value": "64" }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-msb",
+        "operations": [
+          { "op": "writeNextReg", "reg": "22", "value": "07" },
+          { "op": "writeNextReg", "reg": "23", "value": "64" }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-accepted",
+        "setup": {
+          "bankWrites": [{ "bank": 2, "offset": "0000", "bytesHex": "FB0018FC" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "50", "value": "00" },
+          { "op": "writeNextReg", "reg": "51", "value": "01" },
+          { "op": "writeMem", "address": "0038", "bytesHex": "FBC9" },
+          { "op": "writeNextReg", "reg": "22", "value": "06" },
+          { "op": "writeNextReg", "reg": "23", "value": "64" },
+          { "op": "runFrames", "count": 1 }
+        ]
+      },
+      {
+        "name": "raster-frame-and-line-accepted",
+        "setup": {
+          "bankWrites": [{ "bank": 2, "offset": "0000", "bytesHex": "FB0018FC" }]
+        },
+        "operations": [
+          { "op": "writeNextReg", "reg": "50", "value": "00" },
+          { "op": "writeNextReg", "reg": "51", "value": "01" },
+          { "op": "writeMem", "address": "0038", "bytesHex": "FBC9" },
+          { "op": "writeNextReg", "reg": "22", "value": "02" },
+          { "op": "writeNextReg", "reg": "23", "value": "64" },
+          { "op": "runFrames", "count": 1 }
+        ]
+      },
+      {
+        "name": "raster-timex-interrupt-block",
+        "operations": [
+          { "op": "writePort", "port": "00FF", "value": "40" },
+          { "op": "writeNextReg", "reg": "22", "value": "02" },
+          { "op": "writeNextReg", "reg": "23", "value": "64" }
+        ]
+      },
+      { "name": "compositor-order-slu", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "01" }] },
+      { "name": "compositor-order-lsu", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "05" }] },
+      { "name": "compositor-order-sul", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "09" }] },
+      { "name": "compositor-order-lus", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "0D" }] },
+      { "name": "compositor-order-usl", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "11" }] },
+      { "name": "compositor-order-uls", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "15" }] },
+      { "name": "compositor-tile-below-ula", "base": "compositor", "operations": [{ "op": "writeBank", "bank": 5, "offset": "2149", "bytesHex": "01" }, { "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "11" }] },
+      { "name": "compositor-stencil", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "68", "value": "01" }, { "op": "writeNextReg", "reg": "4A", "value": "0C" }, { "op": "writeNextReg", "reg": "15", "value": "10" }] },
+      { "name": "compositor-layer2-priority-bit", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "43", "value": "10" }, { "op": "writeNextReg", "reg": "40", "value": "05" }, { "op": "writeNextReg", "reg": "44", "value": "20" }, { "op": "writeNextReg", "reg": "44", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "15" }] },
+      { "name": "compositor-blend-add-source-ula", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "68", "value": "00" }, { "op": "writeNextReg", "reg": "15", "value": "19" }] },
+      { "name": "compositor-blend-sub-source-tile", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "68", "value": "E0" }, { "op": "writeNextReg", "reg": "15", "value": "1C" }] },
+      { "name": "compositor-blend-add-source-mix", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "68", "value": "40" }, { "op": "writeNextReg", "reg": "15", "value": "18" }] },
+      { "name": "compositor-blend-source-none", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "68", "value": "20" }, { "op": "writeNextReg", "reg": "15", "value": "18" }] },
+      { "name": "compositor-blend-ula-disabled-source", "base": "compositor", "operations": [{ "op": "writeNextReg", "reg": "69", "value": "80" }, { "op": "writeNextReg", "reg": "6B", "value": "00" }, { "op": "writeNextReg", "reg": "68", "value": "80" }, { "op": "writeNextReg", "reg": "15", "value": "18" }] }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "sprite-nextreg-attrs-and-inc",
+        "nextRegs": { "34": "0C" },
+        "spriteAttributes": [
+          { "index": "05", "bytesHex": "203015850A" },
+          { "index": "07", "bytesHex": "1100000000" },
+          { "index": "08", "bytesHex": "0022000000" },
+          { "index": "09", "bytesHex": "0000330000" },
+          { "index": "0A", "bytesHex": "0000004400" },
+          { "index": "0B", "bytesHex": "0000000055" }
+        ]
+      },
+      {
+        "name": "sprite-port-upload-lockstep",
+        "nextRegs": { "34": "03", "09": "10" },
+        "spriteAttributes": [
+          { "index": "01", "bytesHex": "2030008000" },
+          { "index": "02", "bytesHex": "203000C500" }
+        ],
+        "portReads": [{ "port": "303B", "expect": "00" }]
+      },
+      {
+        "name": "sprite-8bit-base",
+        "resolvedSprites": [
+          { "index": 0, "expect": { "relative": false, "visible": true, "x": "20", "y": "20", "rotate": "0", "xmirror": "0", "ymirror": "0", "xscale": "1", "yscale": "1", "h4": false, "n6": "0", "patternSlot": "0" } }
+        ],
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 33, "y": 32, "expect": { "colour": "005", "index": "02" } },
+          { "x": 47, "y": 32, "expect": { "colour": "008", "index": "04" } },
+          { "x": 32, "y": 33, "expect": { "colour": "007", "index": "03" } },
+          { "x": 32, "y": 47, "expect": { "colour": "00B", "index": "05" } },
+          { "x": 34, "y": 32, "expect": null }
+        ],
+        "framePixels": [{ "x": 0, "y": 0, "rgba": [0, 0, 109, 255] }]
+      },
+      {
+        "name": "sprite-8bit-xmirror",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "008", "index": "04" } },
+          { "x": 47, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 33, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-8bit-ymirror",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "00B", "index": "05" } },
+          { "x": 32, "y": 47, "expect": { "colour": "003", "index": "01" } }
+        ]
+      },
+      {
+        "name": "sprite-8bit-rotate",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "00B", "index": "05" } },
+          { "x": 47, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 47, "y": 33, "expect": { "colour": "005", "index": "02" } },
+          { "x": 46, "y": 32, "expect": { "colour": "007", "index": "03" } },
+          { "x": 47, "y": 47, "expect": { "colour": "008", "index": "04" } }
+        ]
+      },
+      {
+        "name": "sprite-8bit-rotate-xmirror",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 32, "y": 33, "expect": { "colour": "005", "index": "02" } },
+          { "x": 33, "y": 32, "expect": { "colour": "007", "index": "03" } }
+        ]
+      },
+      {
+        "name": "sprite-scale-2x",
+        "resolvedSprites": [
+          { "index": 0, "expect": { "xscale": "2", "yscale": "1" } }
+        ],
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 33, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 34, "y": 32, "expect": { "colour": "005", "index": "02" } },
+          { "x": 32, "y": 33, "expect": { "colour": "007", "index": "03" } },
+          { "x": 34, "y": 33, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-palette-offset",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "063", "index": "31" } },
+          { "x": 33, "y": 32, "expect": { "colour": "065", "index": "32" } },
+          { "x": 34, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-transparency-4b",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": null },
+          { "x": 33, "y": 32, "expect": { "colour": "005", "index": "02" } }
+        ]
+      },
+      {
+        "name": "sprite-4bit-palette-offset",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "023", "index": "11" } },
+          { "x": 33, "y": 32, "expect": { "colour": "025", "index": "12" } },
+          { "x": 34, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-4bit-n6",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "008", "index": "04" } },
+          { "x": 33, "y": 32, "expect": { "colour": "00B", "index": "05" } }
+        ]
+      },
+      {
+        "name": "sprite-priority-normal",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "005", "index": "02" } }
+        ]
+      },
+      {
+        "name": "sprite-priority-flip",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "003", "index": "01" } }
+        ]
+      },
+      {
+        "name": "sprite-disabled",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-relative-composite",
+        "resolvedSprites": [
+          { "index": 0, "expect": { "relative": false, "visible": true, "x": "20", "y": "20" } },
+          { "index": 1, "expect": { "relative": true, "visible": true, "x": "30", "y": "20" } }
+        ],
+        "sampleSprites": [
+          { "x": 48, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 32, "y": 32, "expect": { "colour": "003", "index": "01" } },
+          { "x": 49, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-relative-pr-po",
+        "resolvedSprites": [
+          { "index": 1, "expect": { "paletteOffset": "5", "patternSlot": "1", "x": "30", "y": "20" } }
+        ],
+        "sampleSprites": [
+          { "x": 48, "y": 32, "expect": { "colour": "0A3", "index": "51" } }
+        ]
+      },
+      {
+        "name": "sprite-relative-anchor-hidden",
+        "resolvedSprites": [
+          { "index": 1, "expect": { "relative": true, "visible": false } }
+        ],
+        "sampleSprites": [
+          { "x": 48, "y": 32, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-relative-unified-rotate",
+        "resolvedSprites": [
+          { "index": 1, "expect": { "x": "20", "y": "30", "rotate": "1", "visible": true } }
+        ],
+        "sampleSprites": [
+          { "x": 47, "y": 48, "expect": { "colour": "003", "index": "01" } }
+        ]
+      },
+      {
+        "name": "sprite-relative-unified-scale",
+        "resolvedSprites": [
+          { "index": 1, "expect": { "x": "40", "y": "20", "xscale": "2", "yscale": "2" } }
+        ]
+      },
+      {
+        "name": "sprite-no-over-border",
+        "sampleSprites": [
+          { "x": 0, "y": 0, "expect": null }
+        ]
+      },
+      {
+        "name": "sprite-over-border",
+        "sampleSprites": [
+          { "x": 0, "y": 0, "expect": { "colour": "003", "index": "01" } }
+        ]
+      },
+      {
+        "name": "sprite-over-border-clip",
+        "sampleSprites": [
+          { "x": 9, "y": 7, "expect": null },
+          { "x": 10, "y": 7, "expect": { "colour": "003", "index": "01" } }
+        ]
+      },
+      {
+        "name": "sprite-collision",
+        "portReads": [
+          { "port": "303B", "expect": "01" },
+          { "port": "303B", "expect": "00" }
+        ]
+      },
+      {
+        "name": "sprite-no-collision",
+        "portReads": [
+          { "port": "303B", "expect": "00" }
+        ]
+      },
+      {
+        "name": "sprite-palette-second",
+        "sampleSprites": [
+          { "x": 32, "y": 32, "expect": { "colour": "1C0", "index": "01" } }
+        ]
+      },
+      {
+        "name": "tilemap-40-attrs",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 1, "y": 0, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 2, "y": 0, "expect": null }
+        ]
+      },
+      {
+        "name": "tilemap-priority-attr",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": false } }
+        ]
+      },
+      {
+        "name": "tilemap-force-top",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-none",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 1, "y": 0, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 7, "y": 0, "expect": { "colour": "080", "aboveUla": true } },
+          { "x": 0, "y": 7, "expect": { "colour": "180", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "180", "aboveUla": true } },
+          { "x": 7, "y": 1, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 7, "y": 7, "expect": { "colour": "080", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-mirror-x",
+        "sampleTilemap": [
+          { "x": 7, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 6, "y": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-mirror-y",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "180", "aboveUla": true } },
+          { "x": 0, "y": 7, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 1, "y": 7, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate-xmirror",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 0, "y": 1, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-transform-rotate-ymirror",
+        "sampleTilemap": [
+          { "x": 7, "y": 7, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 7, "y": 6, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-scroll",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 8, "y": 16, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-scroll-wrap",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 1, "y": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-clip",
+        "sampleTilemap": [
+          { "x": 19, "y": 5, "expect": null },
+          { "x": 20, "y": 5, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 41, "y": 10, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 42, "y": 10, "expect": null },
+          { "x": 20, "y": 11, "expect": null }
+        ]
+      },
+      {
+        "name": "tilemap-text-mode",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "0C0", "aboveUla": true } },
+          { "x": 1, "y": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-text-transparency",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "0C0", "aboveUla": true } },
+          { "x": 1, "y": 0, "expect": null }
+        ]
+      },
+      {
+        "name": "tilemap-80-columns",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "half": 0, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 0, "y": 0, "half": 1, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 3, "y": 0, "half": 1, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 4, "y": 0, "half": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 4, "y": 0, "half": 1, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 7, "y": 0, "half": 1, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 8, "y": 0, "half": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-80-clip",
+        "sampleTilemap": [
+          { "x": 2, "y": 0, "half": 0, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 1, "y": 0, "half": 1, "expect": null },
+          { "x": 5, "y": 0, "half": 1, "expect": { "colour": "140", "aboveUla": true } },
+          { "x": 6, "y": 0, "half": 0, "expect": null }
+        ]
+      },
+      {
+        "name": "tilemap-80-scroll",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "half": 0, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 0, "y": 0, "half": 1, "expect": { "colour": "1C0", "aboveUla": true } },
+          { "x": 4, "y": 0, "half": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-no-attrs",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-no-attrs-ula-priority",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": false } }
+        ]
+      },
+      {
+        "name": "tilemap-512-tiles",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": false } }
+        ]
+      },
+      {
+        "name": "tilemap-512-force-top",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-bank7-wrap",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "140", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "tilemap-secondary-palette",
+        "sampleTilemap": [
+          { "x": 0, "y": 0, "expect": { "colour": "1C0", "aboveUla": true } }
+        ]
+      },
+      {
+        "name": "lores-256-scroll-clip",
+        "ulaPixels": [
+          { "x": 1, "y": 0, "expect": null },
+          { "x": 2, "y": 0, "expect": "1C0" },
+          { "x": 3, "y": 0, "expect": "1C0" }
+        ]
+      },
+      {
+        "name": "lores-256-offset",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": "0C0" }
+        ]
+      },
+      {
+        "name": "lores-256-transparency",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": null }
+        ],
+        "framePixels": [
+          { "x": 0, "y": 0, "rgba": [0, 109, 0, 255] }
+        ]
+      },
+      {
+        "name": "lores-radastan-screen-switch",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": "180" },
+          { "x": 2, "y": 0, "expect": "1C0" }
+        ]
+      },
+      {
+        "name": "timex-screen1",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": "1C0" },
+          { "x": 1, "y": 0, "expect": "140" }
+        ]
+      },
+      {
+        "name": "timex-hicolour",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": "1C0" },
+          { "x": 1, "y": 0, "expect": "140" },
+          { "x": 0, "y": 1, "expect": "0C0" }
+        ]
+      },
+      {
+        "name": "timex-hires",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "half": 0, "expect": "1C0" },
+          { "x": 0, "y": 0, "half": 1, "expect": "140" },
+          { "x": 4, "y": 0, "half": 0, "expect": "140" },
+          { "x": 4, "y": 0, "half": 1, "expect": "1C0" }
+        ],
+        "borderRgb": [182, 0, 0]
+      },
+      {
+        "name": "timex-shadow-priority",
+        "ulaPixels": [
+          { "x": 0, "y": 0, "expect": "0C0" }
+        ]
+      },
+      {
+        "name": "timex-interrupt-disable",
+        "interruptActiveAt": [
+          { "t": "0", "expect": false },
+          { "t": "36704", "expect": false }
+        ]
+      },
+      {
+        "name": "layer2-paging-write-read",
+        "memoryBytes": [
+          { "address": "0000", "bytesHex": "A1B2C3" }
+        ],
+        "bankBytes": [
+          { "bank": 9, "offset": "0000", "bytesHex": "A1B2C3" }
+        ],
+        "nextRegs": { "69": "80" }
+      },
+      {
+        "name": "layer2-paging-thirds",
+        "bankBytes": [
+          { "bank": 9, "offset": "0000", "bytesHex": "11" },
+          { "bank": 10, "offset": "0000", "bytesHex": "22" },
+          { "bank": 11, "offset": "0000", "bytesHex": "33" }
+        ]
+      },
+      {
+        "name": "layer2-paging-shadow-relative",
+        "bankBytes": [
+          { "bank": 12, "offset": "0000", "bytesHex": "E5" },
+          { "bank": 10, "offset": "0000", "bytesHex": "77" },
+          { "bank": 11, "offset": "0000", "bytesHex": "88" }
+        ]
+      },
+      {
+        "name": "layer2-port-visibility",
+        "nextRegs": { "69": "80" },
+        "sampleLayer2": [
+          { "x": 32, "y": 32, "expect": { "colour": "00", "priority": false } }
+        ]
+      },
+      {
+        "name": "copper-upload-readback",
+        "copperMemory": [
+          { "offset": "07FE", "bytesHex": "4A0C" },
+          { "offset": "0110", "bytesHex": "AABB" }
+        ],
+        "copperState": { "addr": "112", "mode": "0", "cpc": "0" }
+      },
+      {
+        "name": "copper-mode1-move-halt",
+        "nextRegs": { "4A": "0C", "62": "40" },
+        "copperState": { "addr": "4", "mode": "1", "cpc": "1" }
+      },
+      {
+        "name": "copper-mode-same-index-change",
+        "nextRegs": { "4A": "0C", "62": "80" },
+        "copperState": { "addr": "4", "mode": "2", "cpc": "1" }
+      },
+      {
+        "name": "copper-wait-raster-fallback",
+        "framePixels": [
+          { "x": 0, "y": 0, "rgba": [255, 0, 255, 255] },
+          { "x": 0, "y": 99, "rgba": [255, 0, 255, 255] },
+          { "x": 0, "y": 100, "rgba": [0, 109, 0, 255] },
+          { "x": 0, "y": 191, "rgba": [0, 109, 0, 255] }
+        ],
+        "copperState": { "cpc": "2", "mode": "3" }
+      },
+      {
+        "name": "copper-wait-horizontal",
+        "framePixels": [
+          { "x": 0, "y": 0, "rgba": [255, 0, 255, 255] },
+          { "x": 0, "y": 1, "rgba": [0, 109, 0, 255] }
+        ]
+      },
+      {
+        "name": "copper-palette-raster-split",
+        "framePixels": [
+          { "x": 0, "y": 0, "rgba": [182, 0, 0, 255] },
+          { "x": 0, "y": 49, "rgba": [182, 0, 0, 255] },
+          { "x": 0, "y": 50, "rgba": [109, 0, 0, 255] },
+          { "x": 0, "y": 191, "rgba": [109, 0, 0, 255] }
+        ]
+      },
+      {
+        "name": "raster-active-line-offset",
+        "activeLines": [{ "expect": "20" }],
+        "nextRegs": { "1E": "00", "1F": "20", "64": "20" },
+        "rasterPositions": [
+          { "videoDots": "28672", "expect": { "frameIndex": 0, "frameLine": 64, "dot": 0, "lineNumber": 32 } }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-window",
+        "interruptActiveAt": [
+          { "t": "0", "expect": false },
+          { "t": "1000", "expect": false },
+          { "t": "36704", "expect": true },
+          { "t": "36735", "expect": true },
+          { "t": "36736", "expect": false }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-msb",
+        "interruptActiveAt": [
+          { "t": "36704", "expect": false }
+        ]
+      },
+      {
+        "name": "raster-line-interrupt-accepted",
+        "runAccepted": 1
+      },
+      {
+        "name": "raster-frame-and-line-accepted",
+        "runAccepted": 2
+      },
+      {
+        "name": "raster-timex-interrupt-block",
+        "interruptActiveAt": [
+          { "t": "0", "expect": false },
+          { "t": "36704", "expect": false }
+        ]
+      },
+      { "name": "compositor-order-slu", "framePixels": [{ "x": 0, "y": 0, "rgba": [73, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [146, 0, 0, 255] }] },
+      { "name": "compositor-order-lsu", "framePixels": [{ "x": 0, "y": 0, "rgba": [36, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [146, 0, 0, 255] }] },
+      { "name": "compositor-order-sul", "framePixels": [{ "x": 0, "y": 0, "rgba": [73, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [182, 0, 0, 255] }] },
+      { "name": "compositor-order-lus", "framePixels": [{ "x": 0, "y": 0, "rgba": [36, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [146, 0, 0, 255] }] },
+      { "name": "compositor-order-usl", "framePixels": [{ "x": 0, "y": 0, "rgba": [109, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [182, 0, 0, 255] }] },
+      { "name": "compositor-order-uls", "framePixels": [{ "x": 0, "y": 0, "rgba": [109, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [182, 0, 0, 255] }] },
+      { "name": "compositor-tile-below-ula", "framePixels": [{ "x": 0, "y": 0, "rgba": [182, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [182, 0, 0, 255] }] },
+      { "name": "compositor-stencil", "framePixels": [{ "x": 0, "y": 0, "rgba": [36, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [0, 109, 0, 255] }] },
+      { "name": "compositor-layer2-priority-bit", "framePixels": [{ "x": 0, "y": 0, "rgba": [36, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [182, 0, 0, 255] }] },
+      { "name": "compositor-blend-add-source-ula", "framePixels": [{ "x": 0, "y": 0, "rgba": [109, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [255, 0, 0, 255] }] },
+      { "name": "compositor-blend-sub-source-tile", "framePixels": [{ "x": 0, "y": 0, "rgba": [0, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [146, 0, 0, 255] }] },
+      { "name": "compositor-blend-add-source-mix", "framePixels": [{ "x": 0, "y": 0, "rgba": [146, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [255, 0, 0, 255] }] },
+      { "name": "compositor-blend-source-none", "framePixels": [{ "x": 0, "y": 0, "rgba": [36, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [146, 0, 0, 255] }] },
+      { "name": "compositor-blend-ula-disabled-source", "framePixels": [{ "x": 0, "y": 0, "rgba": [219, 0, 0, 255] }, { "x": 1, "y": 0, "rgba": [255, 0, 0, 255] }] }
+    ]
+  },
+  "normalization": { "profile": "custom" }
+}

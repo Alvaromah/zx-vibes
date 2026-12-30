@@ -14,8 +14,9 @@
 // The full knowledge pack ships embedded (pack-content.ts, generated from the DNA
 // by `pnpm run gen:knowledge-pack` and pinned by check:drift): `reference/` docs
 // generated from `dna/domain/` + the product render specs (KP-PROD-SOURCE-REF-001),
-// the authored hub-and-spoke `skills/` (KP-PROD-CONTENT-SKILLS-001), and the
-// CI-gated `recipes/` (KP-PROD-CONTENT-RECIPES-001, gated by tests/recipes.test.ts).
+// including the Z80N/Next machine/video/audio/DMA/.nex reference (ADR-0038), the
+// authored hub-and-spoke `skills/` (KP-PROD-CONTENT-SKILLS-001), and the CI-gated
+// `recipes/` (KP-PROD-CONTENT-RECIPES-001, gated by tests/recipes.test.ts).
 // The growth-order mandate (KP-PROD-AC-GROW-001: scrolling + collision FIRST) is
 // satisfied by the first two recipes. SCOPE FLAG (NOT silent, C5): `examples/`
 // (KP-PROD-CONTENT-EXAMPLES-001 — the worked tutorial + the pong-by-agent proof
@@ -81,10 +82,12 @@ function packIndexSection(root: string): string {
     `Installed beside this file under \`${root}\`:`,
     '',
     `- \`skills/INDEX.md\` — the hub: per-technique guides (seeing/proving, persistent`,
-    '  sessions, hang debugging, IM 1 vs IM 2, collision, scrolling).',
+    '  sessions, hang debugging, IM 1 vs IM 2, collision, scrolling, Next profile).',
     '- `reference/` — hardware truth generated from the toolkit DNA (memory map, ULA',
-    '  timing, opcodes, keyboard, beeper, file formats, …). Trust it over folklore.',
-    '- `recipes/` — CI-tested routine + demo + `test.json` triples to copy from.',
+    '  timing, Z80/Z80N opcodes, Next machine/video/audio/DMA, `.nex`, keyboard,',
+    '  beeper, file formats, …). Trust it over folklore.',
+    '- `recipes/` — CI-tested routine + demo + `test.json` triples to copy from',
+    '  (including `next-copper-split` for the Next profile).',
     '',
     'Start at `skills/INDEX.md`.',
   ].join('\n');
@@ -96,7 +99,7 @@ function skillMarkdown(): string {
     '---',
     `name: ${SKILL_NAME}`,
     'description: >-',
-    '  Build, run, see, and prove ZX Spectrum 48K games with the zxs toolkit.',
+    '  Build, run, see, and prove ZX Spectrum 48K and Next programs with the zxs toolkit.',
     '  Never report success without running and looking.',
     '---',
     '',

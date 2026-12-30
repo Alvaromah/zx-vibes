@@ -84,6 +84,8 @@ export interface MemDumpOptions {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   range: string;
   out?: string | undefined;
@@ -96,6 +98,8 @@ function source(options: {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
 }): {
   machine: Machine;
@@ -108,6 +112,8 @@ function source(options: {
     z80: options.z80,
     tap: options.tap,
     sna: options.sna,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'mem',
   });
@@ -195,8 +201,8 @@ export function parseHexBytes(input: string): Uint8Array {
  * from the clean image on every load), so a ROM poke used to report `persisted: true`
  * and then vanish — refuse it instead (ERR-PROD-NOSILENT-001).
  */
-function requireFits(addr: number, length: number): void {
-  if (addr < RAM_BASE) {
+function requireFits(addr: number, length: number, allowLowMemory = false): void {
+  if (!allowLowMemory && addr < RAM_BASE) {
     throw userError(
       `Cannot write ROM: 0x${addr.toString(16).toUpperCase().padStart(4, '0')} is below 0x4000, and a session keeps only RAM (0x4000-0xFFFF)`,
       'mem',
@@ -224,8 +230,8 @@ export interface MemWriteOptions {
 export function runMemWrite(options: MemWriteOptions): MemEnvelope {
   const addr = parseAddress(options.addr, 'mem');
   const bytes = parseHexBytes(options.hex);
-  requireFits(addr, bytes.length);
   const session = openSession({ cwd: options.cwd, state: options.state, noSave: options.noSave, stage: 'mem' });
+  requireFits(addr, bytes.length, session.machine.profile === 'zxnext');
   session.machine.memory.set(bytes, addr);
   session.save();
   return {
@@ -260,8 +266,8 @@ export function runMemLoad(options: MemLoadOptions): MemEnvelope {
     const reason = error instanceof Error ? error.message : String(error);
     throw userError(`Cannot read --bin "${options.file}": ${reason}`, 'mem');
   }
-  requireFits(addr, payload.length);
   const session = openSession({ cwd: options.cwd, state: options.state, noSave: options.noSave, stage: 'mem' });
+  requireFits(addr, payload.length, session.machine.profile === 'zxnext');
   session.machine.memory.set(payload, addr);
   session.save();
   return {

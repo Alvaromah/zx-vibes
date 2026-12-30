@@ -124,6 +124,8 @@ export interface TraceOptions {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   frames?: number | undefined;
   /** `--keys`: scheduled keyboard input, as on `run`/`coverage` (CLI-PROD-TRACE-002). */
@@ -150,6 +152,8 @@ export function runTrace(options: TraceOptions = {}): TraceEnvelope {
     z80: options.z80,
     tap: options.tap,
     sna: options.sna,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'trace',
     // `--profile` attributes time to SLD routines; a session borrows the entry's.
@@ -198,7 +202,8 @@ export function runTrace(options: TraceOptions = {}): TraceEnvelope {
   });
 
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
-  const decode = (addr: number): string => disassembleOne(read, addr).text;
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
+  const decode = (addr: number): string => disassembleOne(read, addr, { target }).text;
 
   const top: TraceHotspot[] = [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
@@ -208,7 +213,7 @@ export function runTrace(options: TraceOptions = {}): TraceEnvelope {
   // The ring keeps at least one slot, so `--last 0` must be honoured here.
   const recent = lastN > 0 ? recentAddresses(lastRing, lastCursor) : [];
   const last: TraceLine[] = recent.map((addr) => {
-    const line = disassembleOne(read, addr);
+    const line = disassembleOne(read, addr, { target });
     return { addr, bytes: line.bytes, text: line.text };
   });
 

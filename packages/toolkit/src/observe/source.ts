@@ -30,7 +30,7 @@ import type { Machine } from '@zx-vibes/machine';
 export type SymbolDef = AssembleResult['symbols'][number];
 /** One SLD source-map entry: `{ file, line, addr }`. */
 export type SourceMapEntry = AssembleResult['sourceMap'][number];
-import { resolveConfig } from '../config/config.js';
+import { assemblerTargetFor, parseMachineFlag, resolveConfig } from '../config/config.js';
 import { userError } from '../output/envelope.js';
 import { parseAddress } from '../util/address.js';
 import {
@@ -45,7 +45,7 @@ import { deserializeZxState } from '../state/zxstate.js';
 
 /** How an observe command's machine was sourced (the `boot` descriptor it reports). */
 export interface ObserveBoot {
-  source: 'bin' | 'z80' | 'tap' | 'build' | 'fresh' | 'state';
+  source: 'bin' | 'nex' | 'z80' | 'tap' | 'build' | 'fresh' | 'state';
   /**
    * The program's load origin, for a source that has one (`build`, `bin`, `tap`;
    * cli.md CLI-PROD-CONV-BOOT-001). A snapshot, a session or a fresh boot has no known
@@ -94,6 +94,10 @@ export interface ObserveSourceOptions {
   tap?: string | undefined;
   /** `--sna <file>`: source a `.sna` snapshot (FAILS LOUD: no core codec, W4-GAP-03). */
   sna?: string | undefined;
+  /** `--nex <file>`: source a Next `.nex` program (requires machine zxnext). */
+  nex?: string | undefined;
+  /** `--machine <profile>`: 48k or zxnext (default from config/env). */
+  machine?: string | undefined;
   /** `--org <addr>` override for the `--bin` load origin / fresh-boot default. */
   org?: string | undefined;
   /** Command name, so a sourcing failure carries the command's stage in its envelope. */
@@ -139,7 +143,7 @@ export interface ObserveSource {
 export function resolveObserveMachine(options: ObserveSourceOptions = {}): ObserveSource {
   const cwd = resolve(options.cwd ?? process.cwd());
   const stage = options.stage ?? 'observe';
-  const resolved = resolveConfig({ cwd, flags: { org: options.org } });
+  const resolved = resolveConfig({ cwd, flags: { org: options.org, machine: options.machine } });
   const org = parseAddress(resolved.org, stage);
 
   // 0. Opt-in persistent session (`--state`) — resume the saved machine. Highest
@@ -171,7 +175,10 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
       },
       border: session.border,
       length: 0,
-      extent: RAM_EXTENT,
+      extent:
+        session.machine.profile === 'zxnext'
+          ? { from: 0, to: 0x10000 }
+          : RAM_EXTENT,
       symbols: debug?.symbols ?? [],
       sourceMap: debug?.sourceMap ?? [],
     };
@@ -180,14 +187,24 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
   // 1. An explicit file-image source (`--bin` / `--z80` / `--tap` / `--sna`) — bytes only, no
   // symbols. Routed through the ONE shared loader (CLI-PROD-CONV-SOURCE-001) so observe, `run`,
   // and MCP agree on the source contract; `--sna` fails loud (W4-GAP-03), never a silent boot.
-  if (selectedFileSource({ bin: options.bin, z80: options.z80, tap: options.tap, sna: options.sna }) !== undefined) {
+  if (
+    selectedFileSource({
+      bin: options.bin,
+      nex: options.nex,
+      z80: options.z80,
+      tap: options.tap,
+      sna: options.sna,
+    }) !== undefined
+  ) {
     const loaded = loadMachineFromSource({
       cwd,
       stage,
       bin: options.bin,
+      nex: options.nex,
       z80: options.z80,
       tap: options.tap,
       sna: options.sna,
+      machine: resolved.machine,
       org: options.org,
     });
     return {
@@ -197,7 +214,11 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
       border: loaded.border,
       length: loaded.length,
       extent:
-        loaded.length > 0 ? { from: loaded.org, to: loaded.org + loaded.length } : RAM_EXTENT,
+        loaded.boot.source === 'nex'
+          ? { from: 0, to: 0x10000 }
+          : loaded.length > 0
+            ? { from: loaded.org, to: loaded.org + loaded.length }
+            : RAM_EXTENT,
       symbols: [],
       sourceMap: [],
     };
@@ -205,7 +226,11 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
 
   // 2. The configured entry — assembled in memory for its SLD symbols + source map.
   if (resolved.entry) {
-    const result = assembleFile(resolved.entry, { cwd, sandbox: true });
+    const result = assembleFile(resolved.entry, {
+      cwd,
+      sandbox: true,
+      target: assemblerTargetFor(resolved.machine),
+    });
     if (!result.ok) {
       throw userError(
         `Cannot observe: build failed with ${result.errors.length} error(s) in ${resolved.entry} ` +
@@ -216,12 +241,12 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
     // Load where it was assembled to run: its ORG, else the configured `org`
     // (CLI-PROD-CONV-ORIGIN-001 — the same address `run`/`verify` use).
     const loadOrigin = programLoadOrigin(result.origin, org);
-    const machine = loadBytesMachine(result.bytes, loadOrigin);
+    const machine = loadBytesMachine(result.bytes, loadOrigin, resolved.machine);
     return {
       machine,
       org: loadOrigin,
       boot: { source: 'build', org: loadOrigin, entry: resolved.entry },
-      border: DEFAULT_BORDER,
+      border: resolved.machine === 'zxnext' ? 0 : DEFAULT_BORDER,
       length: result.bytes.length,
       extent: { from: loadOrigin, to: loadOrigin + result.bytes.length },
       symbols: result.symbols,
@@ -231,12 +256,12 @@ export function resolveObserveMachine(options: ObserveSourceOptions = {}): Obser
 
   // 3. No source configured — a clean ROM boot (read-only inspection of the boot machine).
   // Nothing is loaded, so there is no origin to report: the machine sits at its reset PC.
-  const fresh = bootFreshMachine();
+  const fresh = bootFreshMachine(resolved.machine);
   return {
     machine: fresh,
     org,
     boot: { source: 'fresh', pc: fresh.registers.pc & 0xffff },
-    border: DEFAULT_BORDER,
+    border: resolved.machine === 'zxnext' ? 0 : DEFAULT_BORDER,
     length: 0,
     extent: EMPTY_EXTENT,
     symbols: [],
@@ -279,6 +304,10 @@ export interface SnapshotSourceFlags {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  /** `--nex <file>`: source a ZX Spectrum Next `.nex` program (needs machine zxnext). */
+  nex?: string | undefined;
+  /** `--machine <profile>`: 48k (default) or zxnext. */
+  machine?: string | undefined;
 }
 
 /**
@@ -293,15 +322,19 @@ export function addSnapshotSourceFlags(command: Command): Command {
     .option(
       '--sna <file>',
       'source a .sna snapshot (unsupported: no core codec, W4-GAP-03 — fails loud)',
-    );
+    )
+    .option('--nex <file>', 'source a ZX Spectrum Next .nex program (requires --machine zxnext)')
+    .option('--machine <machine>', 'machine profile: 48k (default) or zxnext');
 }
 
-/** Read the shared `--z80` / `--tap` / `--sna` flags out of a parsed CLI option bag. */
+/** Read the shared `--z80` / `--tap` / `--sna` / `--nex` / `--machine` flags out of a parsed CLI option bag. */
 export function snapshotSourceFlags(options: Record<string, unknown>): SnapshotSourceFlags {
   return {
     z80: options.z80 as string | undefined,
     tap: options.tap as string | undefined,
     sna: options.sna as string | undefined,
+    nex: options.nex as string | undefined,
+    machine: parseMachineFlag(options.machine),
   };
 }
 

@@ -13,7 +13,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { GENERATED_PATH, generateOpcodeTableSource } from "./gen-opcode-table.mjs";
+import {
+  GENERATED_PATH,
+  GENERATED_Z80N_PATH,
+  generateOpcodeTableSource,
+  generateZ80NOpcodeTableSource,
+} from "./gen-opcode-table.mjs";
 
 const thisDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(thisDir, "..");
@@ -49,14 +54,41 @@ export async function checkOpcodeTableDrift(generatedPath = GENERATED_PATH) {
   return { ok: true };
 }
 
-async function main() {
-  const result = await checkOpcodeTableDrift();
-  if (!result.ok) {
-    console.error(`opcode-table drift: ${result.reason}`);
-    process.exitCode = 1;
-    return;
+export async function checkZ80NOpcodeTableDrift(generatedPath = GENERATED_Z80N_PATH) {
+  const expected = await generateZ80NOpcodeTableSource();
+  const shown = path.relative(repoRoot, generatedPath);
+  let actual;
+  try {
+    actual = await readFile(generatedPath, "utf8");
+  } catch {
+    return {
+      ok: false,
+      reason: `missing generated table: ${shown} (run: node scripts/gen-opcode-table.mjs)`,
+    };
   }
-  console.warn("opcode-table drift: generated table is in sync with z80-opcodes.yaml");
+  if (normalizeEol(actual) !== normalizeEol(expected)) {
+    return {
+      ok: false,
+      reason:
+        `${shown} is stale (drifts from dna/domain/z80n-opcodes.yaml). ` +
+        "Fix: node scripts/gen-opcode-table.mjs && commit the regenerated file.",
+    };
+  }
+  return { ok: true };
+}
+
+async function main() {
+  for (const [result, source] of [
+    [await checkOpcodeTableDrift(), "z80-opcodes.yaml"],
+    [await checkZ80NOpcodeTableDrift(), "z80n-opcodes.yaml"],
+  ]) {
+    if (!result.ok) {
+      console.error(`opcode-table drift: ${result.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.warn(`opcode-table drift: generated table is in sync with ${source}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

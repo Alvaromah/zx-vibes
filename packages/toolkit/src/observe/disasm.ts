@@ -57,6 +57,8 @@ export interface DisasmOptions {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   spec: string;
   count?: string | undefined;
@@ -119,6 +121,8 @@ export function runDisasm(options: DisasmOptions): DisasmEnvelope {
     z80: options.z80,
     tap: options.tap,
     sna: options.sna,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'disasm',
     // A session borrows the entry's SLD: a label / `file.asm:line` spec cannot resolve
@@ -131,7 +135,8 @@ export function runDisasm(options: DisasmOptions): DisasmEnvelope {
   for (const sym of symbols) if (!labelAt.has(sym.value & 0xffff)) labelAt.set(sym.value & 0xffff, sym.name);
 
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
-  const lines: DisasmLine[] = disassemble(read, addr, count);
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
+  const lines: DisasmLine[] = disassemble(read, addr, count, { target });
   const instructions: DisasmEntry[] = lines.map((line) => {
     const label = labelAt.get(line.addr & 0xffff);
     return label !== undefined

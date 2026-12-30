@@ -80,15 +80,15 @@ describe('catalog (MCP-PROD-SERVER-003 / MCP-PROD-AC-CATALOG-001)', () => {
   it('each tool exposes the exact input-parameter set from the spec', () => {
     const { tools } = catalog();
     const keys = (name: string): string[] => Object.keys(tools.get(name)!.inputSchema).sort();
-    expect(keys('zx_build')).toEqual(['assembler', 'entry', 'outDir'].sort());
+    expect(keys('zx_build')).toEqual(['assembler', 'entry', 'machine', 'outDir'].sort());
     expect(keys('zx_run')).toEqual(
-      ['bin', 'org', 'pc', 'sna', 'z80', 'tap', 'fresh', 'frames', 'untilPc', 'keys', 'detectHangs'].sort(),
+      ['bin', 'nex', 'machine', 'org', 'pc', 'sna', 'z80', 'tap', 'fresh', 'frames', 'untilPc', 'keys', 'detectHangs'].sort(),
     );
     expect(keys('zx_screen')).toEqual(['scale']);
     expect(keys('zx_inspect')).toEqual(['memAddr', 'memLen'].sort());
     expect(keys('zx_debug')).toEqual(['action', 'spec', 'id', 'type', 'range', 'count', 'frames'].sort());
     expect(keys('zx_keys')).toEqual(['extraFrames', 'keys', 'typeText'].sort());
-    expect(keys('zx_state')).toEqual(['action', 'blank', 'file'].sort());
+    expect(keys('zx_state')).toEqual(['action', 'blank', 'file', 'machine'].sort());
   });
 
   it('input schemas enforce the documented bounds (scale 1..4, debug action enum)', () => {

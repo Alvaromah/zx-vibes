@@ -51,6 +51,7 @@ export class Machine {
         exactContention?: boolean;
         romWriteProtect?: boolean;
     });
+    profile: "48k" | "zxnext";
     registers: Record<string, number>;
     memory: Uint8Array<ArrayBuffer>;
     io: {
@@ -66,6 +67,8 @@ export class Machine {
     frames: number;
     /** The first writable address: 0x4000 when the ROM is write-protected, else 0. */
     romTop(): 0 | 16384;
+    /** Video-frame length in CPU T-states (48K: 69888). */
+    readonly frameTStates: number;
     reset(): this;
     _contentionClock(instructionStart: any): {
         base: any;

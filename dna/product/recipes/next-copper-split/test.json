@@ -1,0 +1,15 @@
+{
+  "build": "demo.asm",
+  "machine": "zxnext",
+  "frames": 10,
+  "assert": [
+    { "type": "status", "equals": "ok" },
+    { "type": "haltSynced", "equals": true },
+    { "type": "frameBudget", "maxOverrunFrames": 0 },
+    { "type": "borderColor", "equals": 2 },
+    { "type": "screenChanged", "equals": true },
+    { "type": "memEquals", "addr": "0x9000", "hex": "2A" },
+    { "type": "memEquals", "addr": "0x9001", "hex": "84" },
+    { "type": "memInRange", "addr": "0x9002", "min": 1, "max": 20 }
+  ]
+}

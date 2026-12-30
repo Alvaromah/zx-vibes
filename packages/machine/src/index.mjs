@@ -6,6 +6,186 @@
 // the project DNA (dna/domain/machine-execution.md) and decided by the machine
 // conformance fixtures (dna/conformance/machine/*.json).
 export { Machine, createMachine, RESET_REGISTERS } from "./machine.mjs";
+// ZX Spectrum Next machine profile (M2, ADR-0033/ADR-0034): Z80N + 2 MiB MMU RAM +
+// NextReg bus + turbo-scaled frame clock, plus the `.nex` image codec.
+export {
+  NextMachine,
+  createNextMachine,
+  NEXT_RESET_REGISTERS,
+  NEXT_BASE_FRAME_T_STATES,
+  NEXT_CPU_CLOCK_HZ,
+  NEXT_BANK_COUNT,
+} from "./next/next.mjs";
+export {
+  NEXT_PAGE_SIZE,
+  NEXT_RAM_PAGES,
+  NEXT_BACKING_PAGES,
+  NEXT_RAM_SIZE,
+  NEXT_ROM_PAGE,
+  NEXT_ROM_SIZE,
+  NEXT_MMU_RESET,
+  readNextMemory,
+  writeNextMemory,
+  readNextPage,
+  writeNextPage,
+  readNextWindow,
+} from "./next/mmu.mjs";
+export {
+  NEXTREG_SELECT_PORT,
+  NEXTREG_ACCESS_PORT,
+  NEXT_SPEED_MULTIPLIERS,
+  nextSpeedMultiplier,
+  readNextReg,
+  writeNextReg,
+  resetNextRegs,
+} from "./next/nextregs.mjs";
+// Next video (M3, ADR-0035): palettes, ULA/ULANext, Layer 2, compositor.
+export {
+  NEXT_PALETTE_ENTRIES,
+  NEXT_PALETTE_BANKS,
+  NEXT_PALETTE_PRIORITY,
+  NEXT_PALETTE_COLOUR_MASK,
+  NEXT_DEFAULT_ULA_PALETTE,
+  paletteFrom8,
+  paletteRgb8,
+  paletteRgb9,
+  paletteEntryColour,
+  paletteEntryPriority,
+  isTransparentColour,
+  paletteEntryFromBank,
+  paletteEntry,
+  fallbackColour9,
+} from "./next/video/palette.mjs";
+export {
+  readVideoReg,
+  writeVideoReg,
+  videoResetRegDefaults,
+  applyNexLoaderDefaults,
+} from "./next/video/registers.mjs";
+export { ulaScreenBank, readUlaImage, renderUlaPixel, ulaBorderColour9, sampleLoresPixel } from "./next/video/ula.mjs";
+export { layer2Visible, layer2Mode, layer2ScrollX, sampleLayer2Pixel } from "./next/video/layer2.mjs";
+// Next advanced video (M4, ADR-0036): sprites, tilemap, copper, raster and state.
+export {
+  resolveSprites,
+  sampleSpritesPixel,
+  sampleResolvedSprite,
+  spritesOnLine,
+  spritePixelVisible,
+  readSpriteAttribute,
+  writeSpriteAttribute,
+  readSpriteStatus,
+  selectSpriteSlot,
+  uploadSpriteAttributeByte,
+  uploadSpritePatternByte,
+  SPRITE_STATUS_COLLISION,
+  SPRITE_STATUS_MAX,
+} from "./next/video/sprites.mjs";
+export {
+  readTilemapMemory,
+  tilemapEnabled,
+  sampleTilemapPixel,
+} from "./next/video/tilemap.mjs";
+export {
+  readCopperReg,
+  copperWaitTime,
+  runCopperUntil,
+  writeCopperReg,
+} from "./next/video/copper.mjs";
+export {
+  NEXT_FRAME_LINES,
+  NEXT_LINE_DOTS,
+  NEXT_FRAME_DOTS,
+  NEXT_LINE_BASE_T,
+  NEXT_FRAME_BASE_T,
+  NEXT_DISPLAY_START_LINE,
+  NEXT_WIDE_START_LINE,
+  NEXT_DISPLAY_LINES,
+  rasterLineOffset,
+  lineNumberForFrameLine,
+  frameLineForLineNumber,
+  rasterPosition,
+  activeVideoLine,
+  frameInterruptWindowActive,
+  lineInterruptWindowActive,
+  nextInterruptActive,
+  hasRasterSnapshots,
+} from "./next/video/raster.mjs";
+export {
+  NEXT_FRAME_WIDTH,
+  NEXT_FRAME_HEIGHT,
+  NEXT_FRAME_SIZE,
+  renderNextFrame,
+  nextBorderRgb,
+} from "./next/video/compositor.mjs";
+export { advanceNextVideo } from "./next/video/timeline.mjs";
+// Next audio + DMA (M5, ADR-0037).
+export {
+  AY_CHIP_COUNT,
+  AY_TICK_MASTER_CYCLES,
+  AY_VOLUME_TABLE_YM,
+  AY_VOLUME_TABLE_AY,
+  createAyChipState,
+  resetAyChip,
+  createAyState,
+  resetAyState,
+  advanceAyToMaster,
+  ayChipOutputs,
+  mixAy,
+  writeAyAddressPort,
+  writeAyDataPort,
+  readAyAddressPort,
+  readAyInfoPort,
+} from "./next/audio/ay.mjs";
+export {
+  createDacState,
+  resetDacState,
+  dacEnabled,
+  writeDacNextReg,
+  writeDacPort,
+  mixDac,
+} from "./next/audio/dac.mjs";
+export {
+  AUDIO_PI_REST,
+  AUDIO_SILENT_SUM,
+  mixNextAudioLevels,
+  audioSumToPcm,
+} from "./next/audio/mixer.mjs";
+export {
+  AUDIO_MASTER_HZ,
+  createAudioState,
+  resetAudioState,
+  currentAudioMaster,
+  syncAudio,
+  recordAudioEvent,
+  beginAudioCapture,
+  endAudioCapture,
+  nextAudioLevels,
+  renderNextAudioCapturePcm,
+} from "./next/audio/state.mjs";
+export {
+  readAudioPort,
+  writeAudioPort,
+  writeBeeperBits,
+} from "./next/audio/ports.mjs";
+export { applyAudioControl, audioResetRegDefaults } from "./next/audio/control.mjs";
+export {
+  createDmaState,
+  resetDmaState,
+  readDmaPort,
+  writeDmaPort,
+  advanceDma,
+} from "./next/dma.mjs";
+export {
+  readNex,
+  writeNex,
+  NEX_SIGNATURE,
+  NEX_HEADER_SIZE,
+  NEX_VERSIONS,
+  NEX_WRITE_VERSION,
+  NEX_MAX_BANKS,
+  NEX_BANK_ORDER,
+  NEX_LOADING_SCREEN_BLOCKS,
+} from "./nex-format.mjs";
 export { acceptInterrupt, acceptNmi, INT_DATA_BUS, IM01_T_STATES, IM2_T_STATES, NMI_VECTOR, NMI_T_STATES } from "./interrupt.mjs";
 export { readZ80, writeZ80, compressZ80, decompressZ80 } from "./snapshot-z80.mjs";
 // `.tap` tape-image codec (dna/domain/file-formats.md FMT-TAP-*) — tape, like a

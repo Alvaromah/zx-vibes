@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PNG } from 'pngjs';
-import type { Machine } from '@zx-vibes/machine';
+import { nextBorderRgb, type Machine, type NextMachine } from '@zx-vibes/machine';
 import {
   BORDER_X,
   BORDER_Y,
@@ -22,7 +22,7 @@ import {
   fillBorderRows,
 } from '../preview/border-frame.js';
 import type { FrameBorder } from '../runtime/io-device.js';
-import { PALETTE_RGB, readScreenImage, renderRgbaImage, type RgbaImage } from './screen.js';
+import { PALETTE_RGB, renderMachineScreen, type RgbaImage } from './screen.js';
 
 /**
  * Encode an RGBA framebuffer to PNG bytes (the one encoder, CLI-PROD-RULE-SCREENSHOT-001).
@@ -93,9 +93,13 @@ export function writePng(absPath: string, image: RgbaImage): void {
  * begins during `border`'s frame — the preview player's renderer (border-frame.ts), so a
  * `SAVE` paints its bands here as it does in the browser (RASTER-SAVE-PP-001).
  */
-export function withBorder(screen: RgbaImage, border: FrameBorder): RgbaImage {
+export function withBorder(
+  screen: RgbaImage,
+  border: FrameBorder,
+  palette: ReadonlyArray<readonly number[]> = PALETTE_RGB,
+): RgbaImage {
   const data = new Uint8ClampedArray(OUT_WIDTH * OUT_HEIGHT * 4);
-  fillBorderRows(data, borderRowsFromLog(border.log, border.carryIn), PALETTE_RGB);
+  fillBorderRows(data, borderRowsFromLog(border.log, border.carryIn), palette);
   const rowBytes = screen.width * 4;
   for (let y = 0; y < screen.height; y += 1) {
     const src = y * rowBytes;
@@ -119,7 +123,17 @@ export function captureScreenshot(
   scale = 1,
   border?: FrameBorder,
 ): string {
-  const screen = renderRgbaImage(readScreenImage(machine), 0);
-  writePng(absPath, scaleRgba(border === undefined ? screen : withBorder(screen, border), scale));
+  const screen = renderMachineScreen(machine, 0);
+  let framed = screen;
+  if (border !== undefined) {
+    if (machine.profile === 'zxnext') {
+      const next = machine as NextMachine;
+      const palette = Array.from({ length: 8 }, (_, colour) => nextBorderRgb(next, colour));
+      framed = withBorder(screen, border, palette);
+    } else {
+      framed = withBorder(screen, border);
+    }
+  }
+  writePng(absPath, scaleRgba(framed, scale));
   return absPath;
 }

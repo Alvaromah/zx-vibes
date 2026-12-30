@@ -19,6 +19,7 @@ const VALID_STATUS = new Set(["covered", "partial", "uncovered", "unknown"]);
 const VALID_PROVENANCE = new Set([
   "hardware",
   "z80-spec",
+  "next-spec",
   "zexall",
   "zexdoc",
   "fuse",

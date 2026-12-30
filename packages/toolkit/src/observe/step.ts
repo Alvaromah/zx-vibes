@@ -68,6 +68,8 @@ export interface StepOptions {
   z80?: string | undefined;
   tap?: string | undefined;
   sna?: string | undefined;
+  nex?: string | undefined;
+  machine?: string | undefined;
   org?: string | undefined;
   steps?: number | undefined;
   over?: boolean | undefined;
@@ -99,6 +101,8 @@ export function runStep(options: StepOptions = {}): StepEnvelope {
     z80: options.z80,
     tap: options.tap,
     sna: options.sna,
+    nex: options.nex,
+    machine: options.machine,
     org: options.org,
     stage: 'step',
   });
@@ -108,12 +112,13 @@ export function runStep(options: StepOptions = {}): StepEnvelope {
 
   const from = machine.registers.pc & 0xffff;
   const read = (a: number): number => machine.memory[a & 0xffff] ?? 0;
+  const target = machine.profile === 'zxnext' ? 'z80n' : 'z80';
   const instructions: StepEntry[] = [];
 
   for (let i = 0; i < steps; i += 1) {
     const pcBefore = machine.registers.pc & 0xffff;
     const spBefore = machine.registers.sp & 0xffff;
-    const line = disassembleOne(read, pcBefore);
+    const line = disassembleOne(read, pcBefore, { target });
     const op = read(pcBefore);
 
     machine.stepInstruction();
